@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Крамниця: симулятор торгівлі</title><style>
+:root{--bg:#f7f2e8;--panel:#fffdf8;--soft:#f4efe3;--grid:#e8dfcd;--ink:#14332b;--mute:#566a62;--cy:#0f6b5a;--cyd:#0f6b5a;--mg:#f0a21a;--am:#8a5a00;--ok:#1b7a4b;--bad:#b3261e;--line:#d8ccb4;--hd:#0f3d34;--blue:#2f6fb0;--onacc:#fff;--sh:0 6px 20px rgba(20,51,43,.1);--ui:'Times New Roman',Times,'Liberation Serif',serif;--mono:Consolas,'Courier New','Liberation Mono',monospace}
+[data-theme=dark]{--bg:#0b1815;--panel:#11241f;--soft:#173129;--grid:#12251f;--ink:#e9f4ef;--mute:#9db8ae;--cy:#4cc9a8;--cyd:#7be0c4;--mg:#ffbf47;--am:#ffbf47;--ok:#35d494;--bad:#ff7a70;--line:#2c4a40;--hd:#1d5a4b;--blue:#6fa8e8;--onacc:#081813;--sh:0 6px 20px rgba(0,0,0,.45)}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}html,body{margin:0}
+body{background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/38px 38px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/38px 38px,var(--bg);color:var(--ink);font:400 17px/1.55 var(--ui);min-height:100vh;overflow-x:hidden}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--mg);outline-offset:2px}
+h1,h2,h3,h4{font-family:var(--ui);line-height:1.2;margin:0}
+p{margin:0 0 10px}
+#bar{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--cy),var(--mg));transition:width .4s;z-index:99}
+.frame{max-width:1120px;margin:0 auto;padding:14px max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left))}
+.hud{position:sticky;top:6px;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);margin-bottom:16px}
+.brand{display:flex;align-items:center;gap:8px;min-width:0;font-weight:700}
+.brand span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.logo{display:inline-block;flex:none;background:var(--hd);color:#fff;border-bottom:3px solid var(--mg);padding:0 8px;font-weight:700;letter-spacing:.06em;border-radius:4px}
+.kpis{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.kpi{display:flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid var(--line);border-radius:20px;background:var(--soft);font-size:15px;white-space:nowrap}
+.kpi b{font-family:var(--mono);font-size:14px}
+.kpi.up{animation:up .8s}.kpi.dn{animation:dn .8s}
+@keyframes up{30%{background:color-mix(in srgb,var(--ok) 30%,var(--soft))}}@keyframes dn{30%{background:color-mix(in srgb,var(--bad) 30%,var(--soft))}}
+.ib{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:4px 9px;cursor:pointer;font-size:15px;min-height:34px}
+.ib:hover{border-color:var(--cy)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);padding:22px 24px;margin-bottom:16px}
+.hero{position:relative;overflow:hidden;border-bottom:5px solid var(--mg)}
+.hero::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(15,107,90,.07) 0 3px,transparent 3px 22px),repeating-linear-gradient(0deg,rgba(240,162,26,.12) 0 2px,transparent 2px 34px);pointer-events:none}
+.hero>*{position:relative}
+.tag{display:inline-block;font-size:14.5px;letter-spacing:.06em;color:var(--cyd);background:rgba(15,107,90,.1);border:1px solid rgba(15,107,90,.4);padding:3px 10px;border-radius:20px;margin-bottom:10px}
+[data-theme=dark] .tag{background:rgba(76,201,168,.12);border-color:rgba(76,201,168,.45)}
+.hero h1{font-size:clamp(26px,4.4vw,42px);margin-bottom:8px}
+.sub{color:var(--mute);font-size:18px;max-width:70ch}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;border:1px solid var(--hd);background:var(--hd);color:#fff;padding:9px 16px;border-radius:9px;font-size:16px;min-height:44px;transition:.15s;text-align:center;line-height:1.2}
+.btn:hover{background:var(--cy);border-color:var(--cy);color:var(--onacc)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--cy);color:var(--cyd);background:transparent}
+.btn.acc{background:var(--mg);border-color:var(--mg);color:#14332b}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row.end{justify-content:flex-end}.row.sp{justify-content:space-between}
+.mt{margin-top:14px}
+.days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.day{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;text-align:left;padding:14px 14px 12px;border:1px solid var(--line);border-left:5px solid var(--cy);border-radius:12px;background:var(--panel);cursor:pointer;transition:.15s;min-height:112px}
+.day:hover{transform:translateY(-2px);border-left-color:var(--mg);box-shadow:var(--sh)}
+.day .ic{grid-row:span 3;font-size:34px;line-height:1;width:52px;height:52px;display:grid;place-items:center;background:var(--soft);border:2px solid var(--cy);border-radius:12px}
+.day .dn{font-size:14px;color:var(--mute)}.day b{font-size:18px;overflow-wrap:anywhere}.day small{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.stars{color:var(--mg);letter-spacing:2px;font-size:16px}.stars .e{color:var(--line)}
+.day .stars{position:absolute;right:10px;top:8px}
+.day.done{border-left-color:var(--ok)}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.how div{padding:12px 14px;background:var(--soft);border:1px solid var(--line);border-radius:10px}
+.how b{display:block;margin-bottom:4px}
+h2{font-size:24px;margin-bottom:12px}h3{font-size:19px;margin:14px 0 8px}
+.lec{color:var(--cyd);font-weight:700;font-size:15px;margin-bottom:6px}
+.rules{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.rules li{padding:10px 14px;background:var(--soft);border-left:5px solid var(--mg);border-radius:6px;font-style:italic}
+.todo{margin:6px 0 0;padding-left:22px}.todo li{margin:4px 0}
+.phase{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.phase .pill{padding:3px 10px;border-radius:14px;background:var(--mg);color:#14332b;font-weight:700;font-size:14.5px}
+.phase h2{margin:0;font-size:22px}
+.tip{padding:10px 14px;background:color-mix(in srgb,var(--cy) 9%,var(--panel));border:1px solid color-mix(in srgb,var(--cy) 40%,var(--line));border-radius:10px;margin-bottom:14px;font-size:16px}
+.fb{padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);margin-top:12px;animation:pop .25s}
+.fb.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--panel))}
+.fb.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--panel))}
+@keyframes pop{from{transform:scale(.96);opacity:0}}
+/* belt */
+.beltbox{display:grid;gap:14px}
+.belt{position:relative;height:58px;border-radius:10px;background:repeating-linear-gradient(90deg,var(--soft) 0 22px,var(--panel) 22px 44px);border:2px solid var(--line);overflow:hidden;animation:roll 1.2s linear infinite}
+@keyframes roll{to{background-position:44px 0}}
+.belt .bx{position:absolute;top:9px;width:40px;height:36px;display:grid;place-items:center;font-size:24px;transition:left .5s}
+.belt .lbl{position:absolute;right:8px;top:4px;font-size:13px;color:var(--mute);background:var(--panel);padding:0 6px;border-radius:6px}
+.work{padding:16px;border:2px dashed var(--mg);border-radius:12px;background:var(--panel);min-height:120px;display:grid;gap:10px;align-content:center}
+.wcard{font-size:clamp(18px,2.6vw,22px);font-weight:700;text-align:center;overflow-wrap:anywhere;animation:pop .3s}
+.tbar{height:10px;border-radius:5px;background:var(--soft);border:1px solid var(--line);overflow:hidden}.tbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--bad),var(--mg),var(--cy))}
+.bins{display:grid;gap:10px}.bins.b3{grid-template-columns:repeat(3,minmax(0,1fr))}.bins.b2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bin{display:grid;justify-items:center;gap:4px;padding:14px 8px;border:2px solid var(--line);border-radius:12px;background:var(--soft);cursor:pointer;min-height:96px;transition:.15s}
+.bin:hover{border-color:var(--cy);transform:translateY(-2px)}
+.bin .bi{font-size:30px;line-height:1}.bin b{font-size:16px;text-align:center;overflow-wrap:anywhere}.bin small{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+.bin.t{border-top:5px solid var(--cy)}.bin.i{border-top:5px solid var(--blue)}.bin.f{border-top:5px solid var(--mg)}
+.cnt{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--mute);font-size:15px}
+/* toggles */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:9px 14px;border-radius:20px;border:2px solid var(--line);background:var(--panel);cursor:pointer;text-align:left;font-size:15.5px;line-height:1.3;transition:.15s;min-height:44px}
+.chip:hover{border-color:var(--cy)}.chip.on{background:var(--cy);border-color:var(--cy);color:var(--onacc)}
+.chip.good{border-color:var(--ok)}.chip.badc{border-color:var(--bad)}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+.pcard{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.pcard .ph{height:110px;display:grid;place-items:center;font-size:56px;background:linear-gradient(135deg,var(--soft),color-mix(in srgb,var(--mg) 18%,var(--soft)))}
+.pcard .pb{padding:12px 14px;display:grid;gap:6px}.pcard .pb h4{font-size:18px}
+.pcard .ln{padding:6px 10px;border-radius:8px;background:var(--soft);font-size:15px;animation:pop .25s;overflow-wrap:anywhere}
+.pcard .ln.tr{background:color-mix(in srgb,var(--bad) 12%,var(--soft))}
+.pcard .empty{color:var(--mute);font-style:italic;font-size:15px}
+/* orders */
+.stockbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.sb{flex:1 1 150px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}.sb small{display:block;color:var(--mute);font-size:14px}.sb b{font-family:var(--mono);font-size:22px}
+.olist{display:grid;gap:8px;min-height:120px}
+.ord{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:10px;background:var(--panel);animation:pop .3s}
+.ord .ot{min-width:0}.ord .ot b{display:block}.ord .ot small{color:var(--mute)}
+.ord .ob{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ord .ob .btn{padding:6px 10px;font-size:14.5px;min-height:40px}
+.ord .tm{grid-column:1/-1;height:5px;background:var(--soft);border-radius:3px;overflow:hidden}.ord .tm i{display:block;height:100%;background:var(--mg)}
+.log{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;min-height:30px}
+.log span{padding:2px 8px;border-radius:10px;font-size:14px;background:var(--soft);border:1px solid var(--line);animation:pop .25s}
+.log .g{border-color:var(--ok)}.log .r{border-color:var(--bad)}
+/* map */
+.map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px;border-radius:14px;background:color-mix(in srgb,var(--cy) 8%,var(--soft));border:1px solid var(--line)}
+.dist{display:grid;gap:3px;align-content:start;text-align:left;padding:10px;border:2px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer;min-height:132px;transition:.15s}
+.dist:hover{border-color:var(--cy)}
+.dist b{font-size:16.5px;overflow-wrap:anywhere}.dist small{color:var(--mute);font-size:13.5px;line-height:1.3;overflow-wrap:anywhere}
+.dist .pop{font-family:var(--mono);font-size:14px}
+.dist .obj{margin-top:4px;padding:3px 8px;border-radius:8px;font-size:14px;background:var(--soft);border:1px dashed var(--line);overflow-wrap:anywhere}
+.dist .obj.ex{background:color-mix(in srgb,var(--blue) 14%,var(--soft));border-style:solid}
+.dist .obj.nw{background:color-mix(in srgb,var(--mg) 22%,var(--soft));border:1px solid var(--mg)}
+.dist.cov{border-color:var(--ok)}.dist.part{border-color:var(--mg)}
+.meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.mtr{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}.mtr small{display:block;color:var(--mute);font-size:14px}.mtr b{font-family:var(--mono);font-size:20px}
+.mtr i{display:block;height:8px;border-radius:4px;background:var(--panel);border:1px solid var(--line);overflow:hidden;margin-top:6px}.mtr u{display:block;height:100%;background:var(--cy);transition:width .4s}
+/* sheet */
+#sheet{position:fixed;inset:0;z-index:90;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.4);padding:10px}
+#sheet.on{display:flex}
+#sheet .sh{width:min(620px,100%);max-height:86vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:var(--sh);animation:sl .25s}
+@keyframes sl{from{transform:translateY(30px);opacity:0}}
+@media(min-width:760px){#sheet{align-items:center}}
+.opts{display:grid;gap:8px;margin-top:10px}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--soft);cursor:pointer;min-height:48px}
+.opt:hover{border-color:var(--cy)}.opt.on{border-color:var(--cy);background:color-mix(in srgb,var(--cy) 12%,var(--panel))}
+.opt .oi{font-size:24px}.opt small{display:block;color:var(--mute);font-size:14px}.opt .pr{font-family:var(--mono);font-size:14px;white-space:nowrap}
+/* offers */
+.offers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.offer{padding:14px;border:2px solid var(--line);border-radius:12px;background:var(--panel);display:grid;gap:6px;text-align:left;cursor:pointer;transition:.15s}
+.offer:hover{border-color:var(--cy)}.offer.on{border-color:var(--cy);box-shadow:0 0 0 3px color-mix(in srgb,var(--cy) 25%,transparent)}
+.offer h4{font-size:19px}.kv{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr);gap:4px 12px;font-size:15.5px;align-items:baseline}.kv span{color:var(--mute);overflow-wrap:anywhere}.kv b{text-align:right;font-weight:700;overflow-wrap:anywhere}
+.kv .tot{border-top:1px solid var(--line);padding-top:4px;margin-top:2px;color:var(--ink);font-weight:700}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);cursor:pointer;margin-top:8px}
+.chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--cy);flex:none}
+.route{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:34px 0 6px;margin:8px 0 14px}
+.route::before{content:"";position:absolute;left:12%;right:12%;top:52px;border-top:4px dashed var(--mg)}
+.route .st{position:relative;display:grid;justify-items:center;gap:4px;text-align:center;font-size:14px;color:var(--mute)}
+.route .st i{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:var(--panel);border:3px solid var(--line);font-style:normal;font-size:20px;z-index:1}
+.route .st.done i{border-color:var(--ok)}.route .st.cur i{border-color:var(--mg);transform:scale(1.12)}
+.route .st span{overflow-wrap:anywhere}
+.truck{position:absolute;top:0;font-size:28px;transform:translateX(-50%) scaleX(-1);transition:left 1s ease-in-out}
+/* warehouse */
+.pal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pl{display:grid;gap:4px;text-align:left;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer;min-height:96px}
+.pl:hover{border-color:var(--cy)}.pl .pi{font-size:28px}.pl b{overflow-wrap:anywhere}.pl small{color:var(--mute);font-size:14px}
+.pl.set{border-color:var(--cy);background:color-mix(in srgb,var(--cy) 10%,var(--panel))}
+.pl.sel{border-color:var(--mg);box-shadow:0 0 0 3px color-mix(in srgb,var(--mg) 35%,transparent)}
+.ptab{width:100%;border-collapse:collapse;font-size:15.5px}.ptab td,.ptab th{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}.ptab th{background:var(--cy);color:#fff;font-weight:700}[data-theme=dark] .ptab th{color:#081813}
+.ptab td.x{color:var(--bad);font-weight:700}
+.wh{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px;border:2px solid var(--ink);border-radius:12px;background:var(--soft)}
+.wz{display:grid;gap:4px;align-content:start;padding:10px;border:2px dashed var(--line);border-radius:10px;background:var(--panel);text-align:left;cursor:pointer;min-height:96px}
+.wz:hover{border-color:var(--cy)}.wz b{font-size:15.5px;overflow-wrap:anywhere}.wz small{font-size:13.5px;color:var(--mute);overflow-wrap:anywhere}
+.wz.fix{cursor:default;border-style:solid;background:color-mix(in srgb,var(--blue) 10%,var(--panel))}
+.wz .put{margin-top:4px;padding:4px 8px;border-radius:8px;background:var(--mg);color:#14332b;font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.pick{display:grid;gap:10px}
+.pkl{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.pkl h4{font-size:17px;margin-bottom:8px}
+.bt2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.step button{width:44px;height:44px;border:0;background:var(--soft);cursor:pointer;font-size:20px}
+.step b{min-width:64px;text-align:center;font-family:var(--mono);font-size:18px}
+/* store */
+.shopg{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:start}
+.shelves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.shf{position:relative;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--panel);display:grid;gap:6px}
+.shf.emp{border-color:var(--bad);animation:shk 1.2s infinite}
+@keyframes shk{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--bad) 30%,transparent)}}
+.shf .hd{display:flex;justify-content:space-between;align-items:center;gap:6px}.shf .hd b{font-size:17px;overflow-wrap:anywhere;min-width:0}
+.units{display:flex;flex-wrap:wrap;gap:2px;min-height:30px;padding:4px;border-bottom:5px solid var(--mg);background:var(--soft);border-radius:6px 6px 0 0;font-size:18px;line-height:1.2}
+.shf small{color:var(--mute);font-size:14px}
+.shf .btn{width:100%;padding:6px 8px;font-size:15px}
+.tagw{position:absolute;top:-11px;right:8px;background:var(--bad);color:#fff;border-radius:10px;padding:1px 8px;font-size:13px;animation:pop .3s}
+.side{display:grid;gap:10px}
+.box2{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.box2 h4{font-size:16px;margin-bottom:6px}
+.q{display:flex;flex-wrap:wrap;gap:3px;min-height:34px;font-size:22px;padding:4px;border-radius:8px;background:var(--soft)}
+.qn{font-family:var(--mono);font-size:14px;color:var(--mute)}
+.cash{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.cash span{padding:4px 10px;border-radius:10px;border:2px solid var(--line);font-size:14.5px;background:var(--soft)}.cash span.on{border-color:var(--ok)}
+.stat4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.stat4 div{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);min-width:0}.stat4 small{display:block;font-size:13px;color:var(--mute);overflow-wrap:anywhere}.stat4 b{font-family:var(--mono);font-size:19px}
+.wk{font-size:15px;color:var(--mute);min-height:22px}
+.plano{display:grid;gap:8px}
+.plr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.plr .nm{min-width:0}.plr .nm b{display:block;overflow-wrap:anywhere}.plr .nm small{color:var(--mute)}
+.fc{display:flex;gap:3px;flex-wrap:wrap;margin-top:4px}.fc i{width:20px;height:14px;border-radius:3px;background:var(--cy)}
+/* inventory */
+.inv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.chart{display:block;width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.chart text{font:13px var(--ui);fill:var(--ink)}.chart text.bg{font-size:24px}
+.ibars{position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:170px;align-items:end;padding:10px 10px 26px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.ibars .c{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}
+.ibars .c i{display:block;width:100%;max-width:34px;background:var(--cy);border-radius:4px 4px 0 0;min-height:2px;transition:height .3s}.ibars .c i.l{background:var(--bad)}
+.ibars .c small{position:absolute;bottom:-22px;font-size:13px;color:var(--mute)}
+.ibars .rl{position:absolute;left:10px;right:10px;bottom:calc(26px + 134px * 75 / 160);border-top:2px dashed var(--mg);pointer-events:none}.ibars .rl span{position:absolute;left:0;top:-20px;font-size:13px;background:var(--panel);padding:0 4px;border-radius:4px}
+.ibars .em{grid-column:1/-1;align-self:center;text-align:center;color:var(--mute);font-size:15px}
+.rmap{display:block;width:100%;max-width:560px;height:auto;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.rmap .nd{cursor:pointer}.rmap circle{fill:var(--soft);stroke:var(--cy);stroke-width:3}.rmap .nd.on circle{fill:var(--mg);stroke:var(--mg)}
+.rmap text{font:700 26px var(--ui);fill:var(--ink);text-anchor:middle}.rmap .el{stroke:var(--line);stroke-width:3}.rmap .et{font-size:24px;font-weight:400;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:6px;stroke-linejoin:round}
+.rmap .pth{stroke:var(--cy);stroke-width:5;fill:none;stroke-dasharray:10 8;animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-18}}
+.tw{overflow-x:auto}
+.truckb{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr)) auto;gap:6px;align-items:stretch;padding:8px;border:2px solid var(--ink);border-radius:10px 22px 10px 10px;background:var(--soft)}
+.truckb .cab,.truckb .door{display:grid;place-items:center;font-size:13px;color:var(--mute);writing-mode:vertical-rl;transform:rotate(180deg)}
+.truckb .sl{min-height:64px;border:2px dashed var(--line);border-radius:8px;display:grid;place-items:center;text-align:center;padding:4px;font-weight:700;background:var(--panel);overflow-wrap:anywhere;font-size:15px}
+.truckb .sl.f{border-style:solid;border-color:var(--cy)}
+/* finance */
+.big{font-family:var(--mono);font-size:clamp(26px,5vw,38px);font-weight:700}
+.fin3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+input[type=range]{display:block;width:100%;margin:6px 0;accent-color:var(--mg);height:32px}
+.prop{padding:14px;border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:12px;background:var(--panel);margin-bottom:10px}
+.prop h4{font-size:18px;margin-bottom:6px}.prop ul{margin:4px 0 10px;padding-left:20px}.prop li{margin:3px 0}
+.yn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.yn .btn.sel{background:var(--mg);border-color:var(--mg);color:#14332b}
+/* inspection */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile{display:grid;justify-items:center;gap:4px;padding:12px 8px;border:2px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer;text-align:center;min-height:110px;position:relative}
+.tile:hover{border-color:var(--cy)}.tile .ti{font-size:32px}.tile b{font-size:15px;overflow-wrap:anywhere}
+.tile .mk{position:absolute;top:6px;right:8px;font-size:16px}
+.tile.v{border-color:var(--bad)}.tile.n{border-color:var(--ok)}
+.case{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.case .who{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}.case .who span{font-size:34px;line-height:1}
+.prog{display:flex;gap:5px;margin:0 0 12px}.prog i{flex:1;height:6px;border-radius:3px;background:var(--line)}.prog i.on{background:var(--cy)}
+/* result */
+.res{text-align:center}.res .stars{font-size:40px;letter-spacing:6px}
+.res .sc{font-family:var(--mono);font-size:22px;margin:6px 0 12px}
+.deltas{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.deltas span{padding:6px 12px;border:1px solid var(--line);border-radius:20px;background:var(--soft);font-family:var(--mono);font-size:15px}
+.deltas .p{border-color:var(--ok)}.deltas .m{border-color:var(--bad)}
+.rev{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px;text-align:left}
+.rev li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.rev li>span{font-size:18px;line-height:1.4}.rev li.no{border-left:5px solid var(--bad)}.rev li.ok{border-left:5px solid var(--ok)}
+.rev small{display:block;color:var(--mute);font-size:15px;margin-top:2px}
+footer{text-align:center;color:var(--mute);font-size:14px;padding:18px 0 0}
+.muted{color:var(--mute)}.mono{font-family:var(--mono)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:900px){.days{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.map{grid-template-columns:repeat(2,minmax(0,1fr))}.shopg{grid-template-columns:1fr}.side{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.card{padding:16px 14px}.how{grid-template-columns:1fr}.two{grid-template-columns:1fr}.offers{grid-template-columns:1fr}.pal{grid-template-columns:repeat(2,minmax(0,1fr))}.meters{grid-template-columns:1fr}.fin3{grid-template-columns:1fr}.inv{grid-template-columns:repeat(2,minmax(0,1fr))}.stat4{grid-template-columns:repeat(2,minmax(0,1fr))}.wh{grid-template-columns:repeat(2,minmax(0,1fr))}.side{grid-template-columns:1fr}.brand .nm2{display:none}h2{font-size:21px}}
+@media(max-width:560px){.days{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.bins.b3{grid-template-columns:1fr}.bin{grid-template-columns:auto minmax(0,1fr) auto;justify-items:start;align-items:center;min-height:60px;padding:10px 12px}.bin b{text-align:left}.ord{grid-template-columns:1fr}.ord .ob{justify-content:stretch}.ord .ob .btn{flex:1}.bt2{grid-template-columns:1fr}.yn{grid-template-columns:1fr}.kpi{font-size:14px;padding:3px 8px}.route .st{font-size:12.5px}.shelves{gap:8px}.shf{padding:10px}}
+@media(max-width:560px){.ptab{font-size:14.5px}.ptab td,.ptab th{padding:6px 7px}}
+@media(max-width:380px){.map{grid-template-columns:1fr}.pal{grid-template-columns:1fr}.wh{grid-template-columns:1fr}}
+@media(pointer:coarse){.ib{min-height:40px}}
+@media(max-height:520px){.hud{position:static}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div id="bar"></div><div class="frame">
+<header class="hud"><div class="brand"><span class="logo">ПУЕТ</span><span>Крамниця<span class="nm2"> · симулятор торгівлі</span></span></div><div class="kpis"><span class="kpi" id="k-m" title="Каса">💰 <b id="v-m"></b></span><span class="kpi" id="k-t" title="Довіра покупців">🙂 <b id="v-t"></b></span><span class="kpi" id="k-o" title="Порядок і точність обліку">📋 <b id="v-o"></b></span><button class="ib" id="theme" type="button" aria-label="Змінити тему" title="Змінити тему">🌓</button></div></header>
+<main id="app"></main>
+<footer>Полтавський університет економіки і торгівлі · Курс «Організація торгівлі» · Числа й ситуації в грі навчальні</footer>
+</div><div id="sheet" role="dialog" aria-modal="true"><div class="sh" id="shc"></div></div>
+<script>
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const app=$('#app');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const nf=x=>Math.round(x).toLocaleString('uk-UA');
+const pl=(n,a,b,c)=>{const m=Math.abs(n)%100,k=m%10;return m>10&&m<20?c:k===1?a:k>=2&&k<=4?b:c};const balH=n=>n+' '+pl(n,'бал','бали','балів');
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+/* theme */
+const root=document.documentElement;let th=null;try{th=localStorage.getItem('puet-theme')}catch(e){}
+root.dataset.theme=th||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+$('#theme').onclick=()=>{const t=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('puet-theme',t)}catch(e){}};
+/* timers */
+const T={ids:new Set(),raf:0,off:[]};let paused=false;
+function stopAll(){T.ids.forEach(i=>{clearTimeout(i);clearInterval(i)});T.ids.clear();if(T.raf)cancelAnimationFrame(T.raf);T.raf=0;T.off.forEach(f=>f());T.off=[];paused=false;closeSheet()}
+function after(fn,ms){const id=setTimeout(()=>{T.ids.delete(id);fn()},ms);T.ids.add(id);return id}
+function loop(fn){let last=performance.now();const f=t=>{const dt=Math.min(.1,(t-last)/1000);last=t;if(!document.hidden&&!paused)fn(dt);if(T.raf)T.raf=requestAnimationFrame(f)};T.raf=requestAnimationFrame(f)}
+function stopLoop(){if(T.raf)cancelAnimationFrame(T.raf);T.raf=0}
+function onKey(fn){const h=e=>{if(!$('#sheet').classList.contains('on'))fn(e)};addEventListener('keydown',h);T.off.push(()=>removeEventListener('keydown',h))}
+/* sheet */
+function openSheet(html,bind){$('#shc').innerHTML=html;$('#sheet').classList.add('on');bind&&bind($('#shc'));const f=$('#shc button');f&&f.focus({preventScroll:true})}
+function closeSheet(){$('#sheet').classList.remove('on');$('#shc').innerHTML=''}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+/* state */
+const KEY='puet-krmn-sim-v1',BASE={m:100000,t:70,o:70};
+let S={days:{}};try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.days)S=s}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function met(){const m={...BASE};Object.values(S.days).forEach(d=>{m.m+=d.m||0;m.t+=d.t||0;m.o+=d.o||0});m.t=clamp(m.t,0,100);m.o=clamp(m.o,0,100);return m}
+let lastM=met();
+function hud(){const m=met();$('#v-m').textContent=nf(m.m)+' ₴';$('#v-t').textContent=Math.round(m.t)+'%';$('#v-o').textContent=Math.round(m.o)+'%';
+[['m','#k-m'],['t','#k-t'],['o','#k-o']].forEach(([k,id])=>{if(m[k]!==lastM[k]){const e=$(id);e.classList.remove('up','dn');void e.offsetWidth;e.classList.add(m[k]>lastM[k]?'up':'dn')}});lastM=m}
+const starsH=n=>'<span class="stars" aria-label="'+n+' з 3 зірок">'+'★'.repeat(n)+'<span class="e">'+'★'.repeat(3-n)+'</span></span>';
+const starsOf=s=>s>=85?3:s>=60?2:s>=30?1:0;
+function screen(fn){stopAll();app.innerHTML='';fn(app);scrollTo({top:0,behavior:'smooth'})}
+function setBar(p){$('#bar').style.width=p+'%'}
+const RES=()=>({ps:[],rev:[],m:0,t:0,o:0,ok(t,w){this.rev.push({ok:1,t,w})},no(t,w){this.rev.push({ok:0,t,w})}});
+function step(v,min,max,cb,unit=''){const w=document.createElement('span');w.className='step';w.innerHTML='<button type="button" aria-label="Менше">−</button><b></b><button type="button" aria-label="Більше">+</button>';const b=$('b',w);const set=x=>{const nv=clamp(x,min,max);if(cb(nv)===false)return;v=nv;b.textContent=v+unit};const [m,p]=$$('button',w);m.onclick=()=>set(v-1);p.onclick=()=>set(v+1);set(v);w.get=()=>v;return w}
+
+/* =================== DAY 1 =================== */
+const D1A={bins:[{k:'t',n:'Товарний потік',i:'📦'},{k:'i',n:'Інформаційний потік',i:'💬'},{k:'f',n:'Фінансовий потік',i:'💳'}],
+why:{t:'Товарний потік охоплює фізичні товари, тару й повернення.',i:'Інформаційний потік містить замовлення, повідомлення про залишки, характеристики товару, документи та відгуки.',f:'Фінансовий потік відображає оплату товарів, транспортних і складських послуг, повернення коштів та інші розрахунки.'},
+cards:[['Розвантаження поставки від постачальника','t'],['Повернення тари постачальникові','t'],['Покупець повертає товар у магазин','t'],['Переміщення коробок зі складу до торговельного залу','t'],['Замовлення постачальникові','i'],['Повідомлення про залишки','i'],['Характеристики товару для каталогу','i'],['Відгук покупця','i'],['Оплата партії постачальникові через 30 днів після отримання','f'],['Оплата послуг перевізника','f'],['Оплата складських послуг','f'],['Повернення коштів покупцеві','f']]};
+const D1B={bins:[{k:'c',n:'Комерційні процеси',i:'🤝'},{k:'p',n:'Торговельно-технологічні процеси',i:'⚙️'}],
+why:{c:'Комерційні процеси спрямовані на встановлення економічних умов обміну.',p:'Торговельно-технологічні процеси забезпечують фізичну готовність товару до реалізації.'},
+cards:[['Вивчення попиту','c'],['Пошук постачальників','c'],['Переговори й погодження ціни','c'],['Укладання договору','c'],['Контроль розрахунків','c'],['Приймання й розвантаження','p'],['Розміщення та зберігання','p'],['Комплектування','p'],['Фасування','p'],['Переміщення до торговельного залу','p']]};
+function beltPhase(cfg,time){return(el,R,next)=>{
+const cards=shuffle(cfg.cards.map(c=>({t:c[0],k:c[1]})));let i=0,ok=0,left=time,st='run';const n=cards.length,nb=cfg.bins.length;
+el.innerHTML='<div class="beltbox"><div class="belt" aria-hidden="true"><span class="lbl" id="bl"></span></div><div class="work"><div class="wcard" id="wc" aria-live="polite"></div><div class="tbar" aria-hidden="true"><i id="tb"></i></div></div><div class="bins b'+nb+'">'+cfg.bins.map((b,j)=>'<button type="button" class="bin '+(['t','i','f'][j])+'" data-k="'+b.k+'"><span class="bi">'+b.i+'</span><b>'+esc(b.n)+'</b><small>'+(j+1)+'</small></button>').join('')+'</div><div id="fbx"></div><div class="cnt"><span id="cn"></span><span id="cs"></span></div></div>';
+const bel=$('.belt',el);
+function drawBelt(){$$('.bx',bel).forEach(x=>x.remove());const rest=n-i-1;for(let j=0;j<Math.min(rest,5);j++){const b=document.createElement('span');b.className='bx';b.textContent='📦';b.style.left='calc('+(6+j*13)+'% )';bel.appendChild(b)}$('#bl').textContent='у черзі: '+Math.max(0,rest)}
+function show(){left=time;st='run';$('#wc').textContent=cards[i].t;$('#wc').style.animation='none';void $('#wc').offsetWidth;$('#wc').style.animation='';$('#fbx').innerHTML='';$('#cn').textContent='Подія '+(i+1)+' з '+n;$('#cs').textContent='Правильно: '+ok;drawBelt()}
+function pick(k){if(st!=='run')return;st='fb';const c=cards[i],good=k===c.k,cb=cfg.bins.find(b=>b.k===c.k);
+if(good){ok++;$('#fbx').innerHTML='<div class="fb ok">✓ Правильно.</div>';$('#cs').textContent='Правильно: '+ok;after(adv,650)}
+else{R.no('«'+c.t+'» — '+cb.n.toLowerCase()+(k?'':' (час вичерпано)'),cfg.why[c.k]);$('#fbx').innerHTML='<div class="fb no">'+(k?'✗ Не той кошик.':'⏱ Час вичерпано.')+' Правильно: <b>'+esc(cb.n)+'</b>. '+esc(cfg.why[c.k])+'<div class="row end mt"><button type="button" class="btn" id="nx">Далі →</button></div></div>';$('#nx').onclick=adv;$('#nx').focus({preventScroll:true})}}
+function adv(){if(st==='end')return;i++;if(i>=n){st='end';stopLoop();R.ps.push(ok/n);next();return}show()}
+$$('.bin',el).forEach(b=>b.onclick=()=>pick(b.dataset.k));
+onKey(e=>{const j=+e.key;if(j>=1&&j<=nb)pick(cfg.bins[j-1].k);else if(e.key==='Enter'&&st==='fb'&&$('#nx'))adv()});
+show();loop(dt=>{if(st!=='run')return;left-=dt;$('#tb').style.width=clamp(left/time*100,0,100)+'%';if(left<=0)pick(null)})}}
+
+/* =================== DAY 2 =================== */
+function d2card(el,R,next){
+const ITEMS=[{t:'Продавець: ТОВ «Крамниця», адреса й контакти',g:1,w:'Покупець має розуміти, хто є продавцем.'},{t:'Опис та істотні характеристики: матеріал, об’єм, кількість у наборі',g:1,w:'Покупець має розуміти, що саме пропонується, та знати істотні характеристики.'},{t:'Ціна: 549 грн',g:1,w:'Ціна є обов’язковою частиною інформації для покупця.'},{t:'Способи оплати',g:1,w:'Покупець має знати, як здійснюється оплата.'},{t:'Умови й строки доставки',g:1,w:'Покупець має знати, як здійснюється доставка.'},{t:'Гарантійне обслуговування та порядок звернень',g:1,w:'Покупець має знати порядок гарантійного обслуговування та звернень.'},{t:'Плата за пакування 49 грн дрібним шрифтом лише після оформлення',g:0,w:'Умови не повинні приховувати додаткові платежі.'},{t:'Фото іншої, дорожчої моделі',g:0,w:'Умови не повинні формувати хибного враження про товар.'},{t:'Напис «Проданий товар не повертається»',g:0,w:'Загальний напис «проданий товар не повертається» не замінює аналізу законних прав і не може скасувати обов’язкові вимоги.'}];
+const on=new Set(),ord=shuffle(ITEMS.map((x,k)=>k));
+el.innerHTML='<div class="two"><div><h3>Що розмістити на сторінці товару</h3><p class="muted">Натисніть, щоб додати або прибрати блок.</p><div class="chips" id="ch">'+ord.map(k=>'<button type="button" class="chip" data-k="'+k+'" aria-pressed="false">'+esc(ITEMS[k].t)+'</button>').join('')+'</div></div><div><h3>Попередній перегляд</h3><div class="pcard"><div class="ph" aria-hidden="true">🧺</div><div class="pb"><h4>Набір контейнерів для зберігання, 6 шт.</h4><div id="pv"></div></div></div></div></div><div id="fbx"></div><div class="row end mt"><button type="button" class="btn" id="go">Опублікувати сторінку</button></div>';
+const draw=()=>{const l=[...on].sort((a,b)=>a-b);$('#pv').innerHTML=l.length?l.map(k=>'<div class="ln'+(ITEMS[k].g?'':' tr')+'">'+esc(ITEMS[k].t)+'</div>').join(''):'<p class="empty">Сторінка поки порожня.</p>'};
+$$('.chip',el).forEach(c=>c.onclick=()=>{const k=+c.dataset.k;on.has(k)?on.delete(k):on.add(k);c.classList.toggle('on',on.has(k));c.setAttribute('aria-pressed',on.has(k));draw()});draw();
+$('#go').onclick=()=>{let ok=0;ITEMS.forEach((x,k)=>{const sel=on.has(k);if(sel===!!x.g)ok++;else R.no(x.g?'На сторінці бракує блоку «'+x.t+'»':'На сторінку потрапив блок «'+x.t+'»',x.w)});
+if(ok===ITEMS.length)R.ok('Сторінка товару містить усю потрібну інформацію без прихованих умов','Внутрішня перевірка сторінки товару є таким самим організаційним завданням, як перевірка цінника в магазині.');
+R.ps.push(ok/ITEMS.length);$$('.chip',el).forEach(c=>{c.disabled=true;const x=ITEMS[+c.dataset.k];c.classList.add(x.g?'good':'badc')});
+$('#fbx').innerHTML='<div class="fb '+(ok===9?'ok':'no')+'">Правильних рішень: <b>'+ok+' з 9</b>. Зеленою рамкою позначено потрібні блоки, червоною — ті, яких не має бути.</div>';
+$('#go').textContent='Далі: акція →';$('#go').onclick=next}}
+function d2orders(el,R,next){
+let stock=10,res=0,arrived=0,t=0,doneN=0,pts=0,cancel=0,late=0,sold=0;const N=14,list=[],QT=[1,2,1,1,2,1,2,1,1,2,1,1,2,1],LIM=13;
+el.innerHTML='<div class="stockbar"><div class="sb"><small>Запас на складі</small><b id="sS">10</b></div><div class="sb"><small>Зарезервовано</small><b id="sR">0</b></div><div class="sb"><small>Вільний залишок</small><b id="sF">10</b></div></div><div class="olist" id="ol" aria-live="polite"></div><div class="log" id="lg"></div><div class="row sp mt"><span class="muted" id="oc">Очікуємо замовлення…</span><button type="button" class="ib" id="pz">⏸ Пауза</button></div><div id="fbx"></div>';
+$('#pz').onclick=()=>{paused=!paused;$('#pz').textContent=paused?'▶ Продовжити':'⏸ Пауза'};
+const upd=()=>{$('#sS').textContent=stock;$('#sR').textContent=res;$('#sF').textContent=stock-res;$('#oc').textContent='Оброблено '+doneN+' з '+N+' замовлень'};
+const lg=(t,g)=>{const s=document.createElement('span');s.className=g?'g':'r';s.textContent=t;$('#lg').appendChild(s)};
+function add(){arrived++;const o={id:arrived,q:QT[arrived-1],left:LIM};list.push(o);const d=document.createElement('div');d.className='ord';d.id='o'+o.id;d.innerHTML='<div class="ot"><b>Замовлення №'+(100+o.id)+'</b><small>Кількість: '+o.q+' шт. · передоплату отримано</small></div><div class="ob"><button type="button" class="btn" data-a="c">Підтвердити й зарезервувати</button><button type="button" class="btn ghost" data-a="d">Повідомити про затримку</button></div><div class="tm"><i></i></div>';$('#ol').appendChild(d);$$('button',d).forEach(b=>b.onclick=()=>act(o,b.dataset.a));o.el=d}
+function act(o,a){if(o.done)return;o.done=1;const free=stock-res;doneN++;
+if(a==='c'){if(o.q<=free){res+=o.q;sold+=o.q;pts+=1;lg('№'+(100+o.id)+' ✓ резерв',1)}else{cancel++;lg('№'+(100+o.id)+' ✗ скасовано',0);R.no('Замовлення №'+(100+o.id)+' підтверджено без вільного залишку — його довелося скасувати','Якщо система показує товар, якого фактично немає, замовлення доведеться скасувати.')}}
+else if(a==='d'){if(o.q>free){pts+=1;lg('№'+(100+o.id)+' ✓ повідомлено',1)}else{pts+=.5;lg('№'+(100+o.id)+' ~ зайва затримка',0);R.no('Покупцеві №'+(100+o.id)+' повідомили про затримку, хоча вільний залишок був','Підтвердження має відображати саме ті позиції та строки, які підприємство здатне забезпечити.')}}
+else{late++;lg('№'+(100+o.id)+' ✗ без відповіді',0);R.no('Замовлення №'+(100+o.id)+' залишилося без відповіді','Покупця потрібно повідомити про затримку: вирішення потребує інформування покупців, врегулювання оплати та коригування внутрішнього процесу.')}
+o.el.remove();upd();if(doneN>=N)fin()}
+function fin(){stopLoop();const p=pts/N;R.ps.push(p);R.t+=-3*cancel-3*late+(p>.9?4:0);R.m+=sold*549*.25-cancel*300;if(!cancel&&!late)R.ok('Жодне замовлення не підтверджено без запасу й жоден покупець не залишився без відповіді','На майбутнє слід узгодити доступний запас, обіцяний строк, порядок підтвердження замовлення і відповідальність за комунікацію.');
+$('#fbx').innerHTML='<div class="fb '+(p>.85?'ok':'no')+'">Акцію завершено. Продано з резервом: <b>'+sold+' шт.</b>, скасовано: <b>'+cancel+'</b>, без відповіді: <b>'+late+'</b>.<div class="row end mt"><button type="button" class="btn" id="nx">Завершити день →</button></div></div>';$('#nx').onclick=next;$('#pz').disabled=true}
+upd();let gap=.6;
+loop(dt=>{t+=dt;gap-=dt;if(arrived<N&&gap<=0&&list.filter(o=>!o.done).length<4){add();gap=2.2}list.forEach(o=>{if(o.done)return;o.left-=dt;$('.tm i',o.el).style.width=clamp(o.left/LIM*100,0,100)+'%';if(o.left<=0)act(o,'x')})})}
+
+/* =================== DAY 3 =================== */
+const DIS=[{n:'Центр',p:2600,ex:'Магазини, 800 м²',cov:1,tg:'Щільна забудова, кілька магазинів'},{n:'Північний',p:1800,ex:'Супермаркет, 400 м²',cov:1,tg:'Житловий масив біля зупинки'},{n:'Річковий',p:1500,tg:'Житловий масив, зручний під’їзд',k:'res'},{n:'Садовий',p:1400,tg:'Нова забудова, зручний під’їзд',k:'res'},{n:'Залізничний',p:1300,tg:'Багато мешканців замовляють онлайн; складний під’їзд для вантажного транспорту',k:'rail'},{n:'Слобідка',p:600,tg:'Низька щільність попиту, велика відстань',k:'low'},{n:'Хутір Липовий',p:500,tg:'Низька щільність попиту, велика відстань',k:'low'},{n:'Промзона',p:300,ex:'Торговельний центр, 1 200 м²',cov:1,tg:'Віддалений від житла торговельний центр',k:'ind'}];
+const OBJ=[{k:'shop',n:'Магазин базових товарів',i:'🏪',a:150,c:25000,d:'150 м², базовий асортимент щодня'},{k:'pick',n:'Точка видачі онлайн-замовлень',i:'📮',a:20,c:8000,d:'20 м², планова потреба через онлайн-замовлення'},{k:'mob',n:'Мобільна торгівля за графіком',i:'🚐',a:0,c:6000,d:'Базові товари у визначені дні'},{k:'tc',n:'Розширення торговельного центру',i:'🏬',a:600,c:40000,d:'+600 м² у Промзоні',only:'ind'}];
+function covOf(d,o){if(d.cov)return 1;if(!o)return 0;if(o==='shop')return 1;if(o==='pick')return d.k==='rail'?.8:.4;if(o==='mob')return d.k==='low'?.8:.4;return 0}
+function d3map(el,R,next){const BUD=70000,plan={};
+el.innerHTML='<div class="meters"><div class="mtr"><small>Бюджет програми</small><b id="mB"></b><i><u id="uB"></u></i></div><div class="mtr"><small>Мешканці з доступом до базових товарів</small><b id="mC"></b><i><u id="uC"></u></i></div><div class="mtr"><small>Забезпеченість площею</small><b id="mA"></b><i><u id="uA"></u></i></div></div><div class="map" id="mp"></div><div id="fbx"></div><div class="row sp mt"><span class="muted">Мета: доступ не менше ніж для 85% мешканців у межах бюджету.</span><button type="button" class="btn" id="go">Затвердити план</button></div>';
+function calc(){let sp=0,area=2400,cov=0;DIS.forEach((d,j)=>{const o=plan[j];if(o){const ob=OBJ.find(x=>x.k===o);sp+=ob.c;area+=ob.a}cov+=d.p*covOf(d,o)});return{sp,area,cov:cov/100,left:BUD-sp,per:area/10}}
+function draw(){const c=calc();$('#mB').textContent=nf(c.left)+' ₴';$('#uB').style.width=c.left/BUD*100+'%';$('#mC').textContent=c.cov.toFixed(1).replace('.',',')+'%';$('#uC').style.width=c.cov+'%';$('#mA').textContent=nf(c.per)+' м²/1000';$('#uA').style.width=clamp(c.per/400*100,0,100)+'%';
+$('#mp').innerHTML=DIS.map((d,j)=>{const o=plan[j],ob=o&&OBJ.find(x=>x.k===o),cv=covOf(d,o);return '<button type="button" class="dist '+(cv>=1?'cov':cv>0?'part':'')+'" data-j="'+j+'"><b>'+esc(d.n)+'</b><span class="pop">👥 '+nf(d.p)+' осіб</span><small>'+esc(d.tg)+'</small>'+(d.ex?'<span class="obj ex">'+esc(d.ex)+'</span>':'')+(ob?'<span class="obj nw">'+ob.i+' '+esc(ob.n)+'</span>':(!d.ex?'<span class="obj">+ додати об’єкт</span>':''))+'</button>'}).join('');
+$$('.dist',el).forEach(b=>b.onclick=()=>pickObj(+b.dataset.j))}
+function pickObj(j){const d=DIS[j],c=calc(),cur=plan[j];const av=OBJ.filter(o=>o.only?o.only===d.k:d.k!=='ind'&&!d.cov);
+openSheet('<h3 style="margin-top:0">'+esc(d.n)+' · '+nf(d.p)+' осіб</h3><p class="muted">'+esc(d.tg)+'</p>'+(av.length?'<div class="opts">'+av.map(o=>{const can=o.k===cur||c.left+(cur?OBJ.find(x=>x.k===cur).c:0)>=o.c;return '<button type="button" class="opt'+(o.k===cur?' on':'')+'" data-k="'+o.k+'"'+(can?'':' disabled')+'><span class="oi">'+o.i+'</span><span><b>'+esc(o.n)+'</b><small>'+esc(o.d)+'</small></span><span class="pr">'+nf(o.c)+' ₴</span></button>'}).join('')+(cur?'<button type="button" class="opt" data-k=""><span class="oi">✖</span><span><b>Прибрати об’єкт</b></span><span></span></button>':'')+'</div>':'<p>У цьому районі вже є магазини. Новий об’єкт тут лише перерозподілить наявні покупки між магазинами.</p>')+'<div class="row end mt"><button type="button" class="btn ghost" id="cl">Закрити</button></div>',s=>{$$('.opt',s).forEach(b=>b.onclick=()=>{if(b.dataset.k)plan[j]=b.dataset.k;else delete plan[j];closeSheet();draw()});$('#cl',s).onclick=closeSheet})}
+draw();
+$('#go').onclick=()=>{const c=calc();let pen=0;
+DIS.forEach((d,j)=>{const o=plan[j];if(o==='shop'&&d.k==='rail'){pen+=.12;R.o-=4;R.no('Магазин у районі «'+d.n+'» зі складним під’їздом для вантажного транспорту','Вдале місце для покупців може мати складний під’їзд для вантажного транспорту, що потрібно врахувати заздалегідь.')}
+if(o==='tc'){pen+=.2;R.no('Розширення віддаленого торговельного центру','Рішенням може бути локальна точка видачі або невеликий магазин базових товарів, а не обов’язково збільшення загальної площі великого центру.')}
+if(o==='pick'&&d.k==='low'){R.no('Лише точка видачі в районі «'+d.n+'»','Онлайн-замовлення розширює можливості, але не повністю замінює фізичний доступ для людей, які не користуються цифровими сервісами.')}
+if(o==='mob'&&d.k==='res'){R.no('Лише мобільна торгівля в багатолюдному районі «'+d.n+'»','Магазин щоденного попиту тяжіє до житлових районів.')}});
+const base=c.cov>=85?1:clamp((c.cov-47)/(85-47),0,1);const p=clamp(base-pen,0,1);R.ps.push(p);R.t+=Math.round((c.cov-47)/5);
+if(c.cov>=85)R.ok('Доступ до базових товарів мають '+c.cov.toFixed(1).replace('.',',')+'% мешканців','Якщо об’єкт підвищив загальну площу, але не змінив доступність для цільових мешканців, територіальну проблему не вирішено.');
+else R.no('Доступ мають лише '+c.cov.toFixed(1).replace('.',',')+'% мешканців (мета — 85%)','Середня площа не показує нерівномірного доступу, тому аналітик додає карту розміщення й аналіз транспортних зв’язків.');
+R.ok('Забезпеченість площею: '+nf(c.per)+' м² на 1000 мешканців','Показник дозволяє порівнювати території різного розміру, але не відображає повністю якості асортименту й сервісу.');
+$$('.dist',el).forEach(b=>b.disabled=true);$('#fbx').innerHTML='<div class="fb '+(p>.8?'ok':'no')+'">План затверджено: доступ мають <b>'+c.cov.toFixed(1).replace('.',',')+'%</b> мешканців, забезпеченість площею — <b>'+nf(c.per)+' м²/1000</b>. Зверніть увагу: середня площа змінюється слабо, а доступність — суттєво.</div>';$('#go').textContent='Завершити день →';$('#go').onclick=next}}
+
+/* =================== DAY 4 =================== */
+const RATE=45;
+function d4offer(el,R,next,ctx){
+el.innerHTML='<p class="muted">Партія: 1 000 одиниць. Навчальний курс: 45 ₴ за 1 €. Митні платежі в цій задачі однакові для обох пропозицій, тому їх не порівнюємо.</p><div class="offers"><button type="button" class="offer" data-k="A"><h4>Постачальник A</h4><div class="kv"><span>Правило</span><b>FCA, склад продавця, Incoterms 2020</b><span>Ціна</span><b>4,00 € / од.</b><span>Перевезення</span><b>організовує й оплачує покупець</b><span>Перевезення, оцінка</span><b>650 €</b><span>Строк поставки</span><b>18 днів</b><span>Оплата</span><b>після поставки</b><span class="tot" id="tA1">Повна вартість</span><b class="tot" id="tA">?</b></div></button><button type="button" class="offer" data-k="B"><h4>Постачальник B</h4><div class="kv"><span>Правило</span><b>DAP, склад покупця, Incoterms 2020</b><span>Ціна</span><b>4,50 € / од.</b><span>Перевезення</span><b>включено в ціну</b><span>Перевезення, оцінка</span><b>0 €</b><span>Строк поставки</span><b>10 днів</b><span>Оплата</span><b>повна передоплата</b><span class="tot">Повна вартість</span><b class="tot" id="tB">?</b></div></button></div><div class="row mt"><button type="button" class="btn ghost" id="calc">🧮 Порахувати повну вартість</button><span class="muted">Продаж сезонного товару починається через 14 днів.</span></div><h3>Додаткові заходи</h3><label class="chk"><input type="checkbox" id="m1"><span><b>Перевірити контрагента й зразок товару</b> — 2 000 ₴<br><small class="muted">реєстраційні дані, повноваження представника, можливості виконання</small></span></label><label class="chk"><input type="checkbox" id="m2"><span><b>Застрахувати вантаж</b> — 3 000 ₴</span></label><div id="fbx"></div><div class="row end mt"><button type="button" class="btn" id="go" disabled>Оберіть постачальника</button></div>';
+let ch=null,calced=false;
+$('#calc').onclick=()=>{calced=true;$('#tA').textContent='4 650 € = '+nf(4650*RATE)+' ₴';$('#tB').textContent='4 500 € = '+nf(4500*RATE)+' ₴';$('#calc').disabled=true};
+$$('.offer',el).forEach(b=>b.onclick=()=>{ch=b.dataset.k;$$('.offer',el).forEach(x=>x.classList.toggle('on',x===b));$('#go').disabled=false;$('#go').textContent='Укласти контракт з '+ch+' →'});
+$('#go').onclick=()=>{ctx.s=ch;ctx.chk=$('#m1').checked;ctx.ins=$('#m2').checked;let p=0;
+if(ch==='B'){p+=.6;R.ok('Обрано постачальника B: повна вартість 4 500 € проти 4 650 € і поставка до старту сезону','Дешевший товар за FCA може бути дорожчим після додавання власної доставки.')}
+else{R.m-=25000;R.no('Обрано постачальника A: дешевша ціна одиниці, але дорожча повна вартість і поставка після старту сезону','Для товару сезонного попиту запізнення може бути дорожчим за різницю цін.')}
+if(calced)p+=.1;
+if(ch==='B'&&ctx.chk){p+=.3;R.ok('Перед повною передоплатою перевірено контрагента','Передоплата захищає продавця від неплатежу, але збільшує ризик покупця, який ще не отримав товар.')}
+else if(ch==='B'){R.no('Повна передоплата новому партнерові без перевірки','Для нового партнера доцільними можуть бути пробна партія, перевірка зразка і поетапна оплата.')}
+else{p+=ctx.chk?.3:.15}
+R.m-=(ctx.chk?2000:0)+(ctx.ins?3000:0);R.ps.push(clamp(p,0,1));next()}}
+function d4trip(el,R,next,ctx){const ST=[['🏭','Продавець'],['🚛','Перевезення'],['🛃','Митниця'],['🏬','Склад крамниці']];let k=0,pts=0;
+el.innerHTML='<div class="route" id="rt"><span class="truck" id="tr">🚚</span>'+ST.map(s=>'<div class="st"><i>'+s[0]+'</i><span>'+s[1]+'</span></div>').join('')+'</div><div id="ev"></div>';
+const mv=()=>{$('#tr').style.left=(12.5+k*25)+'%';$$('#rt .st').forEach((s,j)=>{s.classList.toggle('done',j<k);s.classList.toggle('cur',j===k)})};
+const EV=[
+{h:'Відвантаження: пакет документів',d:'Планується застосувати пільговий режим за угодою про вільну торгівлю. Позначте документи, які потрібно підготувати для цієї поставки.',multi:[['Комерційний інвойс',1],['Пакувальний лист',1],['Транспортний документ CMR',1],['Документ про походження товару',1],['Транспортна етикетка замість маркування товару',0],['Лист продавця «мито точно не сплачується»',0]],w:'Інвойс відображає комерційні відомості й вартість, пакувальний лист деталізує склад вантажних місць, транспортний документ підтверджує умови перевезення; для пільгового режиму потрібне виконання конкретних умов. Транспортна етикетка не замінює належного маркування самого товару.'},
+{h:'Митниця: класифікація товару',d:'Інспектор просить пояснити, як визначено код товару.',opts:[['За характеристиками, складом і призначенням товару',1],['За рекламною назвою з сайту продавця',0],['Так само, як в іншого імпортера минулого року',0]],w:'Код товару не визначають лише за рекламною назвою: потрібні характеристики, склад і призначення.'},
+{h:'Прибуття: пошкоджені одиниці',d:'Під час приймання виявлено 40 пошкоджених одиниць. Пошкодження сталося під час перевезення. Що робите насамперед?',opts:[['Фіксую партію, місце, час і стан вантажу, зберігаю документи й повідомляю сторони за договором',1],['Мовчки списую пошкоджене, щоб не затримувати приймання',0],['Відмовляюся від усієї поставки без фіксації обставин',0]],w:'Пошкодження фіксують із зазначенням партії, місця, часу і стану вантажу, зберігаючи документи та інші докази.'},
+{h:'Хто несе ризик пошкодження в дорозі?',d:'',opts:null,w:''}];
+function ev(){mv();if(k>=EV.length){fin();return}const e=EV[k];
+if(k===3){const A=ctx.s==='A';e.d='Ви уклали контракт на умовах '+(A?'FCA, склад продавця':'DAP, склад покупця')+'. Пошкодження сталося під час перевезення, до розвантаження.';e.opts=[['Покупець: ризик перейшов під час передавання товару перевізникові',A?1:0],['Продавець: ризик переходить, коли товар на прибулому транспорті готовий до розвантаження',A?0:1],['Той, хто оплатив перевезення, автоматично несе ризик',0]];e.w='Покупець не повинен робити висновок про відповідальність лише з того, хто заплатив перевізникові. За FCA ризик переходить під час передавання перевізникові, за DAP — коли товар на прибулому транспорті готовий до розвантаження.'}
+let h='<div class="card" style="margin:0"><h3 style="margin-top:0">'+esc(e.h)+'</h3><p>'+esc(e.d)+'</p>';
+if(e.multi){h+='<div class="chips">'+e.multi.map((m,j)=>'<button type="button" class="chip" data-j="'+j+'" aria-pressed="false">'+esc(m[0])+'</button>').join('')+'</div><div class="row end mt"><button type="button" class="btn" id="ok">Передати документи</button></div>'}
+else h+='<div class="opts">'+shuffle(e.opts.map((o,j)=>j)).map(j=>'<button type="button" class="opt" data-j="'+j+'"><span class="oi">▸</span><span>'+esc(e.opts[j][0])+'</span><span></span></button>').join('')+'</div>';
+h+='<div id="efb"></div></div>';$('#ev').innerHTML=h;
+if(e.multi){const on=new Set();$$('#ev .chip').forEach(c=>c.onclick=()=>{const j=+c.dataset.j;on.has(j)?on.delete(j):on.add(j);c.classList.toggle('on',on.has(j));c.setAttribute('aria-pressed',on.has(j))});
+$('#ok').onclick=()=>{let g=0;e.multi.forEach((m,j)=>{if(on.has(j)===!!m[1])g++});const p=g/e.multi.length;pts+=p;$$('#ev .chip').forEach(c=>{c.disabled=true;c.classList.add(e.multi[+c.dataset.j][1]?'good':'badc')});$('#ok').remove();
+(p===1?R.ok:R.no).call(R,'Пакет документів: правильних рішень '+g+' з '+e.multi.length,e.w);fbk(p===1,e.w)}}
+else $$('#ev .opt').forEach(b=>b.onclick=()=>{const j=+b.dataset.j,g=!!e.opts[j][1];pts+=g?1:0;$$('#ev .opt').forEach(x=>{x.disabled=true;if(e.opts[+x.dataset.j][1])x.classList.add('on')});
+if(k===3){if(ctx.s==='A'&&!ctx.ins){R.m-=40*4*RATE;R.no('Ризик за FCA був на покупцеві, а вантаж не застраховано: втрати 40 одиниць лягають на крамницю','Заходи реагування включають резерв часу, альтернативний маршрут, перевірку вимог, страхування відповідних ризиків.')}else if(ctx.s==='B')R.ok('За DAP ризик пошкодження в дорозі лежав на продавцеві — претензія обґрунтована','Узгоджений опис потрібен для практичних дій персоналу, страхування і документування пошкодження.')}
+(g?R.ok:R.no).call(R,e.h+': '+(g?'правильне рішення':'помилка'),e.w);fbk(g,e.w)})}
+function fbk(g,w){$('#efb').innerHTML='<div class="fb '+(g?'ok':'no')+'">'+(g?'✓ ':'✗ ')+esc(w)+'<div class="row end mt"><button type="button" class="btn" id="nx">'+(k<EV.length-1?'Рушаємо далі 🚚':'До підсумку →')+'</button></div></div>';$('#nx').onclick=()=>{k++;ev()};$('#nx').focus({preventScroll:true})}
+function fin(){const tot=(ctx.s==='A'?4650:4500)*RATE,u=tot/960;R.ps.push(pts/EV.length);R.o+=Math.round((pts/EV.length-.5)*10);
+$('#ev').innerHTML='<div class="fb ok">Партію оприбутковано. Придатна до реалізації кількість: <b>960 од.</b> Вартість одиниці придатного товару: <b>'+(u.toFixed(2).replace('.',','))+' ₴</b> (повна вартість '+nf(tot)+' ₴ / 960 од.). Вартість одиниці визначають через придатну до реалізації кількість, якщо частину товару втрачено.<div class="row end mt"><button type="button" class="btn" id="nx">Завершити день →</button></div></div>';$('#nx').onclick=next}
+ev()}
+
+/* =================== DAY 5 =================== */
+const PAL=[{i:'🥛',n:'Йогурт полуничний',doc:48,fact:48,pack:'ціла',temp:'+4 °C (норма +2…+6 °C)',life:'25 днів (погоджено щонайменше 15)',a:'ok'},{i:'🧃',n:'Сік яблучний',doc:60,fact:56,pack:'ціла',temp:'—',life:'180 днів',a:'act',x:'fact'},{i:'🍪',n:'Печиво вівсяне',doc:40,fact:40,pack:'пошкоджена: порвана плівка, зім’яті коробки',temp:'—',life:'120 днів',a:'q',x:'pack'},{i:'🧀',n:'Сир кисломолочний',doc:30,fact:30,pack:'ціла',temp:'+12 °C (норма +2…+6 °C)',life:'10 днів',a:'q',x:'temp'},{i:'🍝',n:'Макарони',doc:80,fact:80,pack:'ціла',temp:'—',life:'300 днів',a:'ok'},{i:'🥛',n:'Молоко пастеризоване',doc:50,fact:50,pack:'ціла',temp:'+4 °C (норма +2…+6 °C)',life:'3 дні (погоджено щонайменше 7)',a:'q',x:'life'}];
+const PA={ok:'Прийняти',act:'Прийняти й скласти акт розбіжностей',q:'Відокремити в зону невідповідних товарів'};
+const PW={ok:'Факти відповідають документам і умовам — товар можна оприбуткувати.',act:'Розбіжності документують і повідомляють відповідним сторонам; придатний товар приймають за фактичною кількістю.',q:'Товар із невизначеним статусом не повинен автоматично ставати доступним для продажу. Важливо визначити порядок його тимчасового відокремлення.'};
+function d5recv(el,R,next){const ch={};
+el.innerHTML='<p class="muted">Натисніть на піддон, порівняйте документ і факт та ухваліть рішення.</p><div class="pal" id="pl"></div><div id="fbx"></div><div class="row end mt"><button type="button" class="btn" id="go" disabled>Завершити приймання</button></div>';
+const draw=()=>{$('#pl').innerHTML=PAL.map((p,j)=>'<button type="button" class="pl'+(ch[j]?' set':'')+'" data-j="'+j+'"><span class="pi">'+p.i+'</span><b>'+esc(p.n)+'</b><small>'+(ch[j]?'✓ '+esc(PA[ch[j]]):'Не перевірено')+'</small></button>').join('');$$('.pl',el).forEach(b=>b.onclick=()=>insp(+b.dataset.j));$('#go').disabled=Object.keys(ch).length<PAL.length};
+function insp(j){const p=PAL[j];openSheet('<h3 style="margin-top:0">'+p.i+' '+esc(p.n)+'</h3><div class="tw"><table class="ptab"><tr><th>Параметр</th><th>Документ / умова</th><th>Факт</th></tr><tr><td>Кількість, коробок</td><td>'+p.doc+'</td><td>'+p.fact+'</td></tr><tr><td>Упаковка</td><td>ціла</td><td>'+esc(p.pack)+'</td></tr><tr><td>Температура</td><td colspan="2">'+esc(p.temp)+'</td></tr><tr><td>Залишковий строк</td><td colspan="2">'+esc(p.life)+'</td></tr></table></div><div class="opts">'+Object.keys(PA).map(k=>'<button type="button" class="opt'+(ch[j]===k?' on':'')+'" data-k="'+k+'"><span class="oi">'+(k==='ok'?'✅':k==='act'?'📝':'🚧')+'</span><span>'+esc(PA[k])+'</span><span></span></button>').join('')+'</div>',s=>$$('.opt',s).forEach(b=>b.onclick=()=>{ch[j]=b.dataset.k;closeSheet();draw()}))}
+draw();
+$('#go').onclick=()=>{let ok=0;PAL.forEach((p,j)=>{if(ch[j]===p.a){ok++}else R.no(p.n+': правильне рішення — «'+PA[p.a].toLowerCase()+'»',PW[p.a])});if(ok===6)R.ok('Усі шість піддонів прийнято правильно','Приймання одночасно створює основу для достовірного обліку запасу.');
+R.ps.push(ok/6);R.o+=ok-4;$$('.pl',el).forEach(b=>{b.disabled=true;const j=+b.dataset.j;$('small',b).textContent=(ch[j]===PAL[j].a?'✓ ':'✗ ')+PA[PAL[j].a]});
+$('#fbx').innerHTML='<div class="fb '+(ok===6?'ok':'no')+'">Правильних рішень: <b>'+ok+' з 6</b>. Під кожним піддоном тепер указано правильне рішення.</div>';$('#go').textContent='Далі: розміщення →';$('#go').onclick=next}}
+const ZN=[{k:'cold',n:'Холодильна камера',d:'режим +2…+6 °C'},{k:'near',n:'Нижній ярус біля зони комплектування',d:'найкоротший шлях відбору'},{k:'far',n:'Верхній ярус у глибині складу',d:'далеко від зони комплектування'},{k:'deep',n:'Нижній ярус у глибині складу',d:'далеко, але без підйому'}];
+const GO=[{i:'🥛',n:'Йогурт',d:'охолоджений, швидкооборотний',z:'cold',w:'Товари, які потребують спеціального режиму, розміщують за відповідними умовами.'},{i:'🧃',n:'Сік',d:'швидкооборотний, важкі коробки',z:'near',w:'Для швидкооборотних позицій можуть обирати ближчі й зручніші місця комплектування, але враховують вагу, габарити та сумісність товарів.'},{i:'🧻',n:'Серветки',d:'повільнооборотні, легкі',z:'far',w:'Повільнооборотний легкий товар не потребує найзручнішого місця відбору.'},{i:'🍝',n:'Макарони',d:'повільнооборотні, важкі мішки',z:'deep',w:'Розміщення залежить від характеристик вантажу, оборотності, обладнання й обмежень безпеки.'}];
+function d5place(el,R,next){const put={};let sel=null;
+el.innerHTML='<p class="muted">Оберіть товар, а потім — адресу на складі. Кожна адреса вміщує один піддон. Щоб звільнити адресу, натисніть на неї, коли жоден товар не вибрано.</p><div class="chips" id="gs"></div><div class="wh mt" id="wh"></div><div id="fbx"></div><div class="row end mt"><button type="button" class="btn" id="go" disabled>Підтвердити розміщення</button></div>';
+function draw(){$('#gs').innerHTML=GO.map((g,j)=>'<button type="button" class="chip'+(sel===j?' on':'')+'" data-j="'+j+'"'+(Object.values(put).includes(j)?' disabled style="opacity:.45"':'')+'>'+g.i+' <b>'+esc(g.n)+'</b> — '+esc(g.d)+'</button>').join('');
+$('#wh').innerHTML='<div class="wz fix"><b>🚪 Зона приймання</b><small>сюди надходять поставки</small></div>'+ZN.map(z=>{const g=put[z.k];return '<button type="button" class="wz" data-k="'+z.k+'"><b>'+esc(z.n)+'</b><small>'+esc(z.d)+'</small>'+(g!==undefined?'<span class="put">'+GO[g].i+' '+esc(GO[g].n)+'</span>':'')+'</button>'}).join('')+'<div class="wz fix"><b>📤 Зона відвантаження</b><small>поруч із зоною комплектування</small></div>';
+$$('#gs .chip').forEach(c=>c.onclick=()=>{sel=+c.dataset.j;draw()});
+$$('#wh button.wz').forEach(z=>z.onclick=()=>{const k=z.dataset.k;if(put[k]!==undefined&&sel===null){delete put[k];draw();return}if(sel===null)return;Object.keys(put).forEach(x=>{if(put[x]===sel)delete put[x]});put[k]=sel;sel=null;draw()});
+$('#go').disabled=Object.keys(put).length<4}
+draw();
+$('#go').onclick=()=>{let ok=0;GO.forEach((g,j)=>{const z=Object.keys(put).find(k=>put[k]===j);if(z===g.z)ok++;else R.no(g.n+' має бути в зоні «'+ZN.find(x=>x.k===g.z).n+'»',g.w)});if(ok===4)R.ok('Усі товари розміщено за адресами правильно','Адресне зберігання скорочує час пошуку і дозволяє працювати незалежно від пам’яті окремого працівника.');R.ps.push(ok/4);$$('#wh button,#gs button').forEach(b=>b.disabled=true);
+$('#fbx').innerHTML='<div class="fb '+(ok===4?'ok':'no')+'">Правильно розміщено: <b>'+ok+' з 4</b>.</div>';$('#go').textContent='Далі: комплектування →';$('#go').disabled=false;$('#go').onclick=next}}
+function d5pick(el,R,next){const L=[{n:'Йогурт полуничний — 24 шт.',box:'1 коробка = 12 шт.',b:[['Y-1','надійшла 02.10, придатна до 30.10'],['Y-2','надійшла 09.10, придатна до 24.10']],rb:1,rq:2},{n:'Сік яблучний — 2 коробки',box:'1 коробка = 6 шт.',b:[['J-1','надійшла 01.10, придатна до 01.03'],['J-2','надійшла 12.10, придатна до 15.04']],rb:0,rq:2},{n:'Печиво вівсяне — 3 коробки',box:'уся партія в зоні невідповідних товарів',alt:1}];const st=L.map(()=>({b:null,q:0,a:null}));
+el.innerHTML='<p class="muted">Замовлення магазину №3. Для кожного рядка оберіть партію й кількість коробок.</p><div class="pick" id="pk"></div><div id="fbx"></div><div class="row end mt"><button type="button" class="btn" id="go">Завершити комплектування</button></div>';
+$('#pk').innerHTML=L.map((l,j)=>'<div class="pkl" data-j="'+j+'"><h4>'+(j+1)+'. '+esc(l.n)+' <small class="muted">('+esc(l.box)+')</small></h4>'+(l.alt?'<div class="opts"><button type="button" class="opt" data-a="1"><span class="oi">📞</span><span>Повідомити клієнта про альтернативу або очікувану дату</span><span></span></button><button type="button" class="opt" data-a="0"><span class="oi">📦</span><span>Відібрати 3 коробки із зони невідповідних товарів</span><span></span></button></div>':'<div class="bt2">'+l.b.map((b,k)=>'<button type="button" class="opt" data-b="'+k+'"><span class="oi">🏷️</span><span><b>Партія '+b[0]+'</b><small>'+b[1]+'</small></span><span></span></button>').join('')+'</div><div class="row mt"><span>Коробок:</span><span class="sp"></span></div>')+'</div>').join('');
+$$('.pkl',el).forEach(p=>{const j=+p.dataset.j;$$('[data-b]',p).forEach(b=>b.onclick=()=>{st[j].b=+b.dataset.b;$$('[data-b]',p).forEach(x=>x.classList.toggle('on',x===b))});$$('[data-a]',p).forEach(b=>b.onclick=()=>{st[j].a=+b.dataset.a;$$('[data-a]',p).forEach(x=>x.classList.toggle('on',x===b))});const sp=$('.sp',p);if(sp)sp.appendChild(step(0,0,30,v=>st[j].q=v))});
+$('#go').onclick=()=>{let ok=0;L.forEach((l,j)=>{const s=st[j];if(l.alt){if(s.a===1){ok++}else R.no('Печиво: товар із зони невідповідних товарів не можна відпускати','Якщо товар відсутній, клієнтові повідомляють альтернативу або очікувану дату, не підміняючи підтвердження необґрунтованою обіцянкою.');return}
+let g=1;if(s.b!==l.rb){g=0;R.no(l.n.split(' —')[0]+': потрібна партія '+l.b[l.rb][0],'FEFO передбачає першочерговий відпуск партій із найближчим завершенням строку придатності. FIFO і FEFO можуть давати різну послідовність, якщо пізніше отримана партія має коротший залишковий строк.')}
+if(s.q!==l.rq){g=0;R.no(l.n.split(' —')[0]+': потрібно '+l.rq+' коробки, а не '+s.q,'Помилка між коробкою та штукою може багаторазово змінити фактичний обсяг.')}ok+=g});
+if(ok===3)R.ok('Замовлення укомплектовано без помилок','Критерієм є завершене правильне замовлення, а не лише кількість відібраних коробок.');R.ps.push(ok/3);R.t+=ok===3?3:-2;R.m+=ok===3?2000:-1500;
+$$('#pk button').forEach(b=>b.disabled=true);$('#fbx').innerHTML='<div class="fb '+(ok===3?'ok':'no')+'">Правильно виконано рядків: <b>'+ok+' з 3</b>. Показник OTIF означає виконання поставки вчасно й у повному обсязі.</div>';$('#go').textContent='Завершити день →';$('#go').onclick=next}}
+
+/* =================== DAY 6 =================== */
+const SKU=[{k:'b',n:'Хліб',i:'🍞',p:.35,back:40},{k:'m',n:'Молоко',i:'🥛',p:.35,back:40},{k:'c',n:'Кава',i:'☕',p:.2,back:22},{k:'s',n:'Спеції',i:'🧂',p:.1,back:12}];
+function d6plan(el,R,next,ctx){const f=[3,3,2,2],TOT=10;
+el.innerHTML='<p>На полиці <b>10 місць</b>. Кожне місце вміщує 2 одиниці товару. Прогноз попиту на зміну наведено під назвою товару.</p><div class="plano" id="pl"></div><div class="row sp mt"><span class="muted" id="lf"></span><button type="button" class="btn" id="go">Затвердити планограму</button></div>';
+$('#pl').innerHTML=SKU.map((s,j)=>'<div class="plr"><div class="nm"><b>'+s.i+' '+s.n+'</b><small>прогноз: '+Math.round(s.p*100)+'% покупців</small><div class="fc" id="fc'+j+'"></div></div><span class="sp" data-j="'+j+'"></span></div>').join('');
+const sum=()=>f.reduce((a,b)=>a+b,0);
+const draw=()=>{f.forEach((v,j)=>$('#fc'+j).innerHTML='<i></i>'.repeat(v));const l=TOT-sum();$('#lf').textContent=l===0?'Усі місця розподілено.':l>0?'Вільних місць: '+l:'Перевищено на '+(-l);$('#go').disabled=l!==0};
+$$('.plr .sp',el).forEach(sp=>{const j=+sp.dataset.j;sp.appendChild(step(f[j],1,7,v=>{if(v>f[j]&&sum()-f[j]+v>TOT)return false;f[j]=v;draw()}))});draw();
+$('#go').onclick=()=>{ctx.f=f.slice();const ideal=SKU.map(s=>s.p*TOT);const dev=f.reduce((a,v,j)=>a+Math.abs(v-ideal[j]),0);const p=clamp(1-Math.max(0,dev-1)/5,0,1);R.ps.push(p);
+if(f[3]>2)R.no('Спеції отримали '+f[3]+' '+pl(f[3],'місце','місця','місць')+' за найменшого попиту','Якщо повільна позиція отримує надмірний простір, ресурс використовується нераціонально.');
+[0,1].forEach(j=>{if(f[j]<3)R.no(SKU[j].n+': лише '+f[j]+' '+pl(f[j],'місце','місця','місць')+' за високого попиту','Якщо товар продається швидко, але має мінімальне місце, полиця регулярно спорожнюється.')});
+if(p>.95)R.ok('Планограма відповідає прогнозу попиту','Кількість місць на полиці пов’язують із попитом, габаритами, частотою поповнення і роллю позиції.');next()}}
+function d6shift(el,R,next,ctx){const DUR=80,cap=ctx.f.map(v=>v*2);const sh=SKU.map((s,j)=>({u:cap[j],back:s.back,tag:false}));
+let t=0,spawn=1,vis=0,bought=0,lostS=0,lostQ=0,mis=0,c2=false,c2t=0,worker=null,q=[],cs=[{b:0},{b:0}],tagsAt=[[18,2],[46,1]],ended=false;
+el.innerHTML='<div class="stat4"><div><small>Відвідувачі</small><b id="sv">0</b></div><div><small>Покупки</small><b id="sb">0</b></div><div><small>Пішли: порожня полиця</small><b id="sl">0</b></div><div><small>Пішли: черга</small><b id="sq">0</b></div></div><div class="tbar" aria-hidden="true"><i id="tb"></i></div><div class="shopg mt"><div class="shelves" id="shs"></div><div class="side"><div class="box2"><h4>👷 Працівник залу</h4><div class="wk" id="wk">Вільний</div></div><div class="box2"><h4>🧾 Каси</h4><div class="cash"><span class="on">Каса 1</span><span id="c2s">Каса 2</span></div><div class="q" id="qq" aria-label="Черга"></div><div class="row sp mt"><span class="qn" id="qn">У черзі: 0</span><button type="button" class="btn ghost" id="c2">Відкрити касу 2</button></div></div><div class="box2"><h4>🚪 Вхід</h4><div class="log" id="lg"></div></div></div></div><div class="row sp mt"><span class="muted">Піковий потік — із 25-ї по 55-ту секунду зміни.</span><button type="button" class="ib" id="pz">⏸ Пауза</button></div><div id="fbx"></div>';
+$('#shs').innerHTML=SKU.map((s,j)=>'<div class="shf" id="sh'+j+'"><div class="hd"><b>'+s.i+' '+s.n+'</b><small id="cp'+j+'"></small></div><div class="units" id="un'+j+'"></div><small id="bk'+j+'"></small><button type="button" class="btn" id="rf'+j+'">Поповнити із запасу</button></div>').join('');
+SKU.forEach((s,j)=>{$('#rf'+j).onclick=()=>{if(worker||ended)return;const x=sh[j];if(x.tag){worker={j,k:'tag',left:1.5};}else{if(x.u>=cap[j]||x.back<=0)return;worker={j,k:'fill',left:2}}draw()}});
+$('#c2').onclick=()=>{c2=!c2;$('#c2').textContent=c2?'Закрити касу 2':'Відкрити касу 2';$('#c2s').classList.toggle('on',c2)};
+$('#pz').onclick=()=>{paused=!paused;$('#pz').textContent=paused?'▶ Продовжити':'⏸ Пауза'};
+const lg=(t,g)=>{const l=$('#lg');const s=document.createElement('span');s.className=g?'g':'r';s.textContent=t;l.prepend(s);while(l.children.length>6)l.lastChild.remove()};
+function pickSku(){let r=Math.random(),a=0;for(let j=0;j<4;j++){a+=SKU[j].p;if(r<a)return j}return 3}
+function draw(){SKU.forEach((s,j)=>{const x=sh[j];$('#un'+j).textContent=x.u?s.i.repeat(x.u):'';$('#cp'+j).textContent=x.u+'/'+cap[j];$('#bk'+j).textContent='У запасі магазину: '+x.back;const b=$('#rf'+j);const busy=!!worker;b.textContent=x.tag?'⚠ Виправити цінник':(worker&&worker.j===j?'Поповнюю…':'Поповнити із запасу');b.disabled=busy||(!x.tag&&(x.u>=cap[j]||x.back<=0));
+const e=$('#sh'+j);e.classList.toggle('emp',x.u===0);let tg=$('.tagw',e);if(x.tag&&!tg){tg=document.createElement('span');tg.className='tagw';tg.textContent='⚠ цінник ≠ каса';e.appendChild(tg)}else if(!x.tag&&tg)tg.remove()});
+$('#sv').textContent=vis;$('#sb').textContent=bought;$('#sl').textContent=lostS;$('#sq').textContent=lostQ;$('#qq').textContent=q.map(c=>c.mis?'😕':'🙂').join('');$('#qn').textContent='У черзі: '+q.length;$('#wk').textContent=worker?(worker.k==='tag'?'Звіряє ціну з касою: '+SKU[worker.j].n:'Поповнює полицю: '+SKU[worker.j].n):'Вільний'}
+draw();
+loop(dt=>{if(ended)return;t+=dt;$('#tb').style.width=clamp(100-t/DUR*100,0,100)+'%';
+tagsAt.forEach(a=>{if(!a.d&&t>=a[0]){a.d=1;sh[a[1]].tag=true}});
+const peak=t>25&&t<55;spawn-=dt*(peak?1.45:.75);if(spawn<=0&&t<DUR-3){spawn=.6+Math.random()*.8;vis++;const j=pickSku(),x=sh[j];
+if(q.length>=7){lostQ++;lg('😤 черга',0)}else if(x.u>0){x.u--;q.push({mis:x.tag});if(x.tag)mis++;lg('🙂'+SKU[j].i,1)}else{lostS++;lg('😞'+SKU[j].i,0)}}
+if(worker){worker.left-=dt;if(worker.left<=0){const x=sh[worker.j];if(worker.k==='tag')x.tag=false;else{const add=Math.min(cap[worker.j]-x.u,x.back);x.u+=add;x.back-=add}worker=null}}
+cs.forEach((c,k)=>{if(c.b>0){c.b-=dt;if(c.b<=0)bought++}if(k===1&&!c2)return;if(c.b<=0&&q.length){const cu=q.shift();c.b=cu.mis?3.6:1.6}});
+if(c2)c2t+=dt;draw();
+if(t>=DUR&&!q.length&&cs.every(c=>c.b<=0))end();if(t>=DUR+12)end()});
+function end(){if(ended)return;ended=true;stopLoop();const conv=vis?bought/vis:0;const p=clamp((conv-.5)/.38,0,1);R.ps.push(p);const cost=Math.round(c2t*30);R.m+=bought*120*.25-cost;R.t+=Math.round((conv-.8)*30);R.o+=sh.some(x=>x.tag)?-3:2;
+R[conv>=.85?'ok':'no']('Конверсія зміни: '+Math.round(conv*100)+'% (покупки: '+bought+', відвідувачі: '+vis+')','Конверсія дорівнює кількості покупців із покупкою, поділеній на кількість відвідувачів.');
+if(lostS)R.no('Покупців, які пішли через порожню полицю: '+lostS,'Тому контролюють саме наявність у місці продажу, а не лише загальний залишок.');
+if(lostQ)R.no('Покупців, які пішли через довгу чергу: '+lostQ,'Оцінюють середній час операції, піковий потік і готовність відкривати додаткове місце.');
+if(mis)R.no('Покупок, що потребували уточнення ціни на касі: '+mis,'Якщо для кожного другого товару потрібне уточнення, додаткова каса не усуває джерела затримки.');
+if(c2t>0)R.ok('Каса 2 працювала '+Math.round(c2t)+' с (витрати персоналу: '+nf(cost)+' ₴)','Для відкриття додаткової каси порівнюють зменшення відмов і поліпшення сервісу з витратами персоналу.');
+$$('#shs button,#c2,#pz').forEach(b=>b.disabled=true);$('#fbx').innerHTML='<div class="fb '+(p>.7?'ok':'no')+'">Зміну завершено. Конверсія: <b>'+Math.round(conv*100)+'%</b>.<div class="row end mt"><button type="button" class="btn" id="nx">Завершити день →</button></div></div>';$('#nx').onclick=next;$('#nx').focus({preventScroll:true})}}
+
+/* =================== DAY 7 =================== */
+function d7inv(el,R,next){const DEM=[18,22,19,25,17,21,24,16,20,23,19,22],L=3;let day=1,stock=90,pipe=[],hist=[],sold=0,lost=0,orders=0,qty=0;
+el.innerHTML='<div class="tip"><b>Підказка з лекції:</b> R = d × L + SS. Середній попит d ≈ 20 шт. на день, строк поставки L = 3 дні, страховий запас SS = 15 шт., отже точка замовлення R = 75 шт. Позиція запасу = наявний запас + підтверджені поставки. Замовляють лише цілими коробками по 12 шт.</div><div class="inv"><div class="sb"><small>День</small><b id="dD"></b></div><div class="sb"><small>Наявний запас</small><b id="dS"></b></div><div class="sb"><small>У дорозі</small><b id="dP"></b></div><div class="sb"><small>Позиція запасу</small><b id="dQ"></b></div></div><div class="row sp"><span>Замовити коробок: <span id="stp"></span> <span class="muted" id="qx"></span></span><button type="button" class="btn" id="go">Завершити день</button></div><p class="muted mt" id="arr"></p><h3>Запас на кінець дня</h3><div class="ibars" id="ch" role="img" aria-label="Запас на кінець дня"></div><div id="fbx"></div>';
+const st=step(0,0,10,v=>{qty=v;$('#qx').textContent='= '+v*12+' шт.'});$('#stp').appendChild(st);
+function draw(){const p=pipe.reduce((a,o)=>a+o.q,0);$('#dD').textContent=day+' / 12';$('#dS').textContent=stock;$('#dP').textContent=p;$('#dQ').textContent=stock+p;$('#arr').textContent=pipe.length?'Очікувані поставки: '+pipe.map(o=>o.q+' шт. на день '+o.d).join('; '):'Поставок у дорозі немає.';
+const H=v=>clamp(v/160*100,0,100);$('#ch').innerHTML=(hist.length?'':'<span class="em">Тут з’являться залишки після першого дня</span>')+hist.map((h,j)=>'<div class="c"><i class="'+(h.l?'l':'')+'" style="height:'+(h.l&&!h.s?4:H(h.s))+'%" title="'+h.s+' шт."></i><small>'+(j+1)+'</small></div>').join('')+'<div class="rl"><span>R = 75</span></div>'}
+draw();
+$('#go').onclick=()=>{pipe.filter(o=>o.d===day).forEach(o=>stock+=o.q);pipe=pipe.filter(o=>o.d!==day);
+const d=DEM[day-1],s=Math.min(stock,d);stock-=s;sold+=s;lost+=d-s;hist.push({s:stock,l:d-s});
+if(qty>0){pipe.push({q:qty*12,d:day+L});orders++}
+day++;st.querySelector('button').click();for(let k=0;k<12;k++)st.querySelector('button').click();
+if(day>12){fin();return}pipe.filter(o=>o.d===day).forEach(o=>{stock+=o.q});pipe=pipe.filter(o=>o.d!==day);draw()};
+function fin(){draw();$('#dD').textContent='12 / 12';const dem=DEM.reduce((a,b)=>a+b,0),sv=sold/dem,avg=hist.reduce((a,h)=>a+h.s,0)/12;const p=.7*clamp((sv-.85)/.15,0,1)+.3*clamp((140-avg)/70,0,1);R.ps.push(p);R.m+=-lost*15-Math.round(avg*12*.5)-orders*150;R.t+=lost?-Math.min(6,Math.ceil(lost/10)):2;
+R[sv>=.97?'ok':'no']('Рівень обслуговування попиту: '+Math.round(sv*100)+'% (втрачено '+lost+' шт.)','Недостатній запас спричиняє втрату продажів і довіри.');
+R[avg<=90?'ok':'no']('Середній запас на кінець дня: '+Math.round(avg)+' шт.','Надмірний запас зв’язує кошти, займає площу та може втрачати придатність або актуальність.');
+$('#go').disabled=true;$$('#stp button').forEach(b=>b.disabled=true);$('#fbx').innerHTML='<div class="fb '+(p>.7?'ok':'no')+'">12 днів завершено. Обслуговано '+Math.round(sv*100)+'% попиту, середній запас — '+Math.round(avg)+' шт., оформлено замовлень: '+orders+'.<div class="row end mt"><button type="button" class="btn" id="nx">Далі: маршрут →</button></div></div>';$('#nx').onclick=next}}
+const NODE={D:{x:70,y:150,n:'Склад'},A:{x:300,y:52,n:'A'},B:{x:300,y:248,n:'B'},C:{x:530,y:150,n:'C'}};const LBL={DA:[165,82],DB:[165,226],DC:[150,140],AB:[322,108],AC:[430,82],BC:[430,226]};
+const DIST={DA:30,DB:40,DC:50,AB:25,AC:20,BC:30};const dd=(a,b)=>DIST[a+b]||DIST[b+a];
+const SHOP={A:{w:[480,600],kg:500,m3:4},B:{w:[510,570],kg:600,m3:3},C:{w:[570,660],kg:350,m3:4}};
+const hm=m=>Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
+function d7route(el,R,next){let seq=[],stage='route',load=[];
+el.innerHTML='<p>Вантажівка: <b>1 500 кг</b> і <b>12 м³</b>. Виїзд зі складу о 8:00. Розвантаження в кожному магазині — 20 хв. Якщо машина приїхала раніше вікна, вона чекає.</p><div class="tw"><table class="ptab"><tr><th>Магазин</th><th>Вікно приймання</th><th>Маса</th><th>Об’єм</th></tr>'+Object.keys(SHOP).map(k=>'<tr><td>'+k+'</td><td>'+hm(SHOP[k].w[0])+'–'+hm(SHOP[k].w[1])+'</td><td>'+SHOP[k].kg+' кг</td><td>'+SHOP[k].m3+' м³</td></tr>').join('')+'<tr><td><b>Разом</b></td><td></td><td><b>1 450 кг</b></td><td><b>11 м³</b></td></tr></table></div><svg class="rmap mt" id="rm" viewBox="0 0 600 300" role="img" aria-label="Карта маршруту"></svg><p class="muted">Натисніть магазини в порядку об’їзду. Числа на лініях — хвилини в дорозі.</p><div id="tl"></div><div id="ld"></div><div id="fbx"></div><div class="row sp mt"><button type="button" class="btn ghost" id="rs">Скинути</button><button type="button" class="btn" id="go" disabled>Підтвердити маршрут</button></div>';
+function plan(){let t=480,km=0,prev='D',rows=[],ok=true;seq.forEach(s=>{t+=dd(prev,s);km+=dd(prev,s);const w=SHOP[s].w;let wait=0;if(t<w[0]){wait=w[0]-t;t=w[0]}const late=t>w[1];if(late)ok=false;rows.push({s,arr:t,wait,late});t+=20;prev=s});if(seq.length===3)km+=dd(prev,'D');return{rows,ok,km}}
+function draw(){let s='';const E=[['D','A'],['D','B'],['D','C'],['A','B'],['A','C'],['B','C']];E.forEach(([a,b])=>{const A=NODE[a],B=NODE[b];const L=LBL[a+b];s+='<line class="el" x1="'+A.x+'" y1="'+A.y+'" x2="'+B.x+'" y2="'+B.y+'"/><text class="et" x="'+L[0]+'" y="'+L[1]+'">'+dd(a,b)+'</text>'});
+const pts=['D',...seq];if(pts.length>1)s+='<polyline class="pth" points="'+pts.map(p=>NODE[p].x+','+NODE[p].y).join(' ')+'"/>';
+Object.keys(NODE).forEach(k=>{const n=NODE[k],i=seq.indexOf(k);s+='<g class="nd'+(i>=0?' on':'')+'" data-k="'+k+'" tabindex="0" role="button" aria-label="'+n.n+'"><circle cx="'+n.x+'" cy="'+n.y+'" r="'+(k==='D'?36:32)+'"/><text x="'+n.x+'" y="'+(n.y+9)+'">'+(k==='D'?'🏭':n.n)+'</text>'+(i>=0?'<text x="'+(n.x+(k==='C'?-46:44))+'" y="'+(n.y-(k==='B'?-36:30))+'" style="fill:var(--am)">'+(i+1)+'</text>':'')+'</g>'});
+$('#rm').innerHTML=s;$$('#rm .nd').forEach(g=>{const f=()=>{const k=g.dataset.k;if(stage!=='route'||k==='D'||seq.includes(k))return;seq.push(k);draw()};g.onclick=f;g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}});
+const p=plan();$('#tl').innerHTML=seq.length?'<div class="tw"><table class="ptab"><tr><th>Зупинка</th><th>Прибуття</th><th>Вікно</th><th>Стан</th></tr>'+p.rows.map((r,j)=>'<tr><td>'+(j+1)+'. '+r.s+'</td><td>'+hm(r.arr)+(r.wait?'<br><small class="muted">очікування '+r.wait+' хв</small>':'')+'</td><td>'+hm(SHOP[r.s].w[0])+'–'+hm(SHOP[r.s].w[1])+'</td><td'+(r.late?' class="x"':'')+' title="'+(r.late?'Запізнення':'У вікні приймання')+'">'+(r.late?'✗':'✓')+'</td></tr>').join('')+'</table></div><p class="muted">✓ — у вікні приймання, ✗ — запізнення. Час у дорозі за маршрутом: '+p.km+' хв'+(seq.length===3?' (з поверненням на склад)':'')+'</p>':'';
+$('#go').disabled=seq.length<3}
+$('#rs').onclick=()=>{if(stage!=='route')return;seq=[];draw()};draw();
+$('#go').onclick=()=>{if(stage==='route'){stage='load';const p=plan();R.ps.push(p.ok?1:0);if(p.ok)R.ok('Маршрут '+seq.join('–')+' виконує всі вікна приймання ('+p.km+' хв)','Планування повинно забезпечувати виконання умов усіх пунктів, а не тільки мінімальну відстань.');else R.no('Маршрут '+seq.join('–')+' порушує вікно приймання','Найкоротша геометрична послідовність не завжди є найкращою, якщо магазин працює з поставками лише в певні години.');
+$('#rs').disabled=true;$('#fbx').innerHTML='<div class="fb '+(p.ok?'ok':'no')+'">'+(p.ok?'✓ Маршрут виконуваний.':'✗ Маршрут порушує вікно. Виконуваними є, наприклад, послідовності Склад–A–B–C і Склад–B–A–C; найкоротші за часом варіанти (120 хв) порушують вікна.')+'</div>';drawLoad();$('#go').textContent='Підтвердити завантаження';$('#go').disabled=true}
+else finLoad()};
+function drawLoad(){$('#ld').innerHTML='<h3>Завантаження кузова</h3><p class="muted">Натискайте вантажі по черзі: перший займе місце біля кабіни, останній — біля дверей.</p><div class="chips" id="lc">'+seq.map(s=>'<button type="button" class="chip" data-s="'+s+'"'+(load.includes(s)?' disabled style="opacity:.45"':'')+'>📦 Вантаж для '+s+'</button>').join('')+'</div><div class="truckb mt"><div class="cab">Кабіна</div>'+[0,1,2].map(j=>'<div class="sl'+(load[j]?' f':'')+'">'+(load[j]?'📦 '+load[j]:'')+'</div>').join('')+'<div class="door">Двері</div></div><div class="row end mt"><button type="button" class="btn ghost" id="lr">Розвантажити й почати знову</button></div>';
+$$('#lc .chip').forEach(c=>c.onclick=()=>{load.push(c.dataset.s);drawLoad()});$('#lr').onclick=()=>{load=[];drawLoad()};$('#go').disabled=load.length<3}
+function finLoad(){const ok=load.join()===seq.slice().reverse().join();R.ps.push(ok?1:0);(ok?R.ok:R.no).call(R,ok?'Кузов завантажено у зворотному порядку об’їзду':'Вантаж першого магазину не біля дверей','Порядок завантаження має відповідати послідовності розвантаження. Якщо товар останнього магазину перекриває першу поставку, працівникам доведеться виконувати зайві переміщення.');R.o+=ok?3:-3;
+$$('#ld button').forEach(b=>b.disabled=true);$('#fbx').innerHTML+='<div class="fb '+(ok?'ok':'no')+'">'+(ok?'✓ Завантаження відповідає послідовності розвантаження.':'✗ Правильний порядок від кабіни до дверей: '+seq.slice().reverse().join(', ')+'.')+'</div>';$('#go').textContent='Завершити день →';$('#go').disabled=false;$('#go').onclick=next}}
+
+/* =================== DAY 8 =================== */
+function d8price(el,R,next){let P=110;
+el.innerHTML='<p>Собівартість товару — <b>80 ₴</b> без ПДВ. Власник хоче, щоб <b>валова маржа становила 20%</b>. Колега радить: «Постав націнку 20% — це те саме».</p><div class="fin3"><div class="sb"><small>Ціна продажу</small><b id="pP"></b></div><div class="sb"><small>Націнка (на собівартість)</small><b id="pN"></b></div><div class="sb"><small>Валова маржа (на ціну)</small><b id="pM"></b></div></div><input type="range" id="rg" min="80" max="140" step="1" value="110" aria-label="Ціна продажу"><div class="row"><span class="sp"></span></div><div id="fbx"></div><div class="row end mt"><button type="button" class="btn" id="go">Встановити ціну</button></div>';
+const set=v=>{P=clamp(v,80,140);$('#rg').value=P;$('#pP').textContent=P+' ₴';$('#pN').textContent=((P-80)/80*100).toFixed(1).replace('.',',')+'%';$('#pM').textContent=((P-80)/P*100).toFixed(1).replace('.',',')+'%'};
+$('#rg').oninput=e=>set(+e.target.value);const sw=$('.sp',el);[[-5,'−5'],[-1,'−1'],[1,'+1'],[5,'+5']].forEach(([d,l])=>{const b=document.createElement('button');b.type='button';b.className='btn ghost';b.textContent=l;b.onclick=()=>set(P+d);sw.appendChild(b)});set(110);
+$('#go').onclick=()=>{const ok=P===100;R.ps.push(ok?1:P>=99&&P<=101?.6:0);(ok?R.ok:R.no).call(R,ok?'Ціна 100 ₴: маржа 20%, націнка 25%':'Ціна '+P+' ₴ дає маржу '+((P-80)/P*100).toFixed(1).replace('.',',')+'%, а потрібно 20% (ціна 100 ₴)','Якщо товар коштує підприємству 80 гривень і продається за 100 гривень без ПДВ, націнка становить 25 відсотків, а валова маржа – 20 відсотків.');
+$('#rg').disabled=true;$$('button',sw).forEach(b=>b.disabled=true);$('#fbx').innerHTML='<div class="fb '+(ok?'ok':'no')+'">'+(ok?'✓ ':'✗ ')+'Націнка й валова маржа мають різні знаменники. Ціна з націнкою 20% (96 ₴) дала б маржу лише 16,7%.</div>';$('#go').textContent='Далі: беззбитковість →';$('#go').onclick=next}}
+function d8be(el,R,next){let V=400,k=0,sc=0;const TS=[{h:'Знайдіть беззбиткову виручку',t:600},{h:'Знайдіть виручку для операційного результату 40 000 ₴',t:800}];
+el.innerHTML='<div class="tip">Постійні витрати — <b>120 000 ₴</b> на місяць. Валова маржа — <b>25%</b>, змінні операційні витрати — <b>5%</b> виручки. Отже, коефіцієнт маржинального доходу дорівнює <b>0,20</b>.</div><h3 id="th"></h3><div class="fin3"><div class="sb"><small>Виручка</small><b id="bV"></b></div><div class="sb"><small>Маржинальний дохід (×0,20)</small><b id="bM"></b></div><div class="sb"><small>Операційний результат</small><b id="bR"></b></div></div><input type="range" id="rg" min="0" max="1000" step="10" value="400" aria-label="Виручка, тис. грн"><svg class="chart mt" id="ch" viewBox="0 0 600 220" role="img" aria-label="Графік результату"></svg><div id="fbx"></div><div class="row end mt"><button type="button" class="btn" id="go">Зафіксувати</button></div>';
+function draw(){const r=V*1000,m=r*.2,res=m-120000;$('#bV').textContent=nf(r)+' ₴';$('#bM').textContent=nf(m)+' ₴';$('#bR').textContent=(res>0?'+':'')+nf(res)+' ₴';$('#bR').style.color=res<0?'var(--bad)':'var(--ok)';
+const X=v=>40+v/1000*540,Y=v=>110-v/120000*80;let s='<line x1="40" y1="110" x2="580" y2="110" stroke="var(--line)" stroke-width="2"/><line x1="40" y1="20" x2="40" y2="190" stroke="var(--line)" stroke-width="2"/><text x="48" y="100" class="bg">0 ₴</text>';
+s+='<line x1="'+X(0)+'" y1="'+Y(-120000)+'" x2="'+X(1000)+'" y2="'+Y(80000)+'" stroke="var(--cy)" stroke-width="4"/>';
+s+='<line x1="'+X(V)+'" y1="20" x2="'+X(V)+'" y2="200" stroke="var(--mg)" stroke-width="2" stroke-dasharray="6 5"/><circle cx="'+X(V)+'" cy="'+Y(res)+'" r="7" fill="var(--mg)"/>';
+[0,250,500,750,1000].forEach(v=>s+='<text class="bg" x="'+Math.min(X(v),572)+'" y="214" text-anchor="'+(v===1000?'end':v===0?'start':'middle')+'">'+v+'</text>');s+='<text class="bg" x="578" y="40" text-anchor="end">тис. ₴</text>';$('#ch').innerHTML=s}
+const show=()=>{$('#th').textContent=(k+1)+'. '+TS[k].h};show();$('#rg').oninput=e=>{V=+e.target.value;draw()};draw();
+$('#go').onclick=()=>{if(k<2){const g=Math.abs(V-TS[k].t)<=10;sc+=g?1:0;(g?R.ok:R.no).call(R,TS[k].h+': '+nf(TS[k].t*1000)+' ₴'+(g?'':' (ви обрали '+nf(V*1000)+' ₴)'),k===0?'Беззбиткова виручка дорівнює постійним витратам, поділеним на коефіцієнт маржинального доходу: 120 000 / 0,20 = 600 000 ₴.':'Для цільового результату потрібна виручка (120 000 + 40 000) / 0,20 = 800 000 ₴.');
+$('#fbx').innerHTML='<div class="fb '+(g?'ok':'no')+'">'+(g?'✓ ':'✗ Правильна відповідь: '+nf(TS[k].t*1000)+' ₴. ')+(k===0?'120 000 / 0,20 = 600 000 ₴.':'(120 000 + 40 000) / 0,20 = 800 000 ₴.')+'</div>';k++;if(k<2){show()}else{askM()}}};
+function askM(){$('#rg').disabled=true;$('#go').style.display='none';$('#fbx').innerHTML+='<div class="card mt" style="margin-bottom:0"><h3 style="margin-top:0">3. Фактична виручка — 750 000 ₴. Який запас фінансової міцності?</h3><div class="opts">'+[['20%',1],['25%',0],['15%',0]].map(o=>'<button type="button" class="opt" data-g="'+o[1]+'"><span class="oi">▸</span><span>'+o[0]+'</span><span></span></button>').join('')+'</div><div id="mfb"></div></div>';
+$$('#fbx .opt').forEach(b=>b.onclick=()=>{const g=b.dataset.g==='1';sc+=g?1:0;$$('#fbx .opt').forEach(x=>{x.disabled=true;if(x.dataset.g==='1')x.classList.add('on')});(g?R.ok:R.no).call(R,'Запас фінансової міцності: 20%','Запас у відсотках визначають як різницю фактичної й беззбиткової виручки, поділену на фактичну виручку: (750 000 − 600 000) / 750 000 = 20%.');
+R.ps.push(sc/3);$('#mfb').innerHTML='<div class="fb '+(g?'ok':'no')+'">(750 000 − 600 000) / 750 000 = 20%.<div class="row end mt"><button type="button" class="btn" id="nx">Далі: пропозиції →</button></div></div>';$('#nx').onclick=next})}}
+const PROP=[{h:'🧾 Додаткова каса в пікові години',d:['Витрати на персонал: +18 000 ₴ на місяць.','Очікуване зменшення відмов від покупки: +120 000 ₴ виручки на місяць.','Коефіцієнт маржинального доходу: 0,20.'],g:1,e:6000,w:'Додатковий маржинальний дохід 120 000 × 0,20 = 24 000 ₴ перевищує витрати 18 000 ₴: ефект +6 000 ₴.'},{h:'🏷️ Акція: знижка 20% на групу товарів',d:['Без акції група продала б на 200 000 ₴ за звичайними цінами з валовою маржею 25%.','Прогноз продажу під час акції: 300 000 ₴ за акційними цінами.','Витрати на просування й оброблення: 10 000 ₴.'],g:0,e:-41250,w:'Без акції валовий прибуток — 50 000 ₴. З акцією собівартість становить 300 000 / 0,8 × 0,75 = 281 250 ₴, валовий прибуток — 18 750 ₴, після витрат на просування — 8 750 ₴. Продаж, який відбувся б і без акції, не є повністю додатковим результатом.'},{h:'🚚 Частіша доставка',d:['Транспортні витрати: +8 000 ₴ на місяць.','Економія від меншого середнього запасу й меншого псування: 11 000 ₴ на місяць.'],g:1,e:3000,w:'Для частішої доставки порівнюють економію запасу й втрат із транспортними витратами: 11 000 − 8 000 = +3 000 ₴.'}];
+function d8prop(el,R,next){const ch={};
+el.innerHTML='<p>Схваліть пропозиції, які поліпшують операційний результат, і відхиліть ті, що його погіршують. Враховуйте лише доходи й витрати, які зміняться саме через рішення.</p>'+PROP.map((p,j)=>'<div class="prop"><h4>'+p.h+'</h4><ul>'+p.d.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><div class="yn" data-j="'+j+'"><button type="button" class="btn ghost" data-v="1">✓ Схвалити</button><button type="button" class="btn ghost" data-v="0">✗ Відхилити</button></div></div>').join('')+'<div id="fbx"></div><div class="row end mt"><button type="button" class="btn" id="go" disabled>Затвердити рішення</button></div>';
+$$('.yn',el).forEach(y=>$$('button',y).forEach(b=>b.onclick=()=>{ch[y.dataset.j]=+b.dataset.v;$$('button',y).forEach(x=>x.classList.toggle('sel',x===b));$('#go').disabled=Object.keys(ch).length<3}));
+$('#go').onclick=()=>{let ok=0,eff=0;PROP.forEach((p,j)=>{const g=ch[j]===p.g;ok+=g?1:0;if(ch[j]===1)eff+=p.e;(g?R.ok:R.no).call(R,p.h.slice(3)+': '+(p.g?'варто схвалити':'варто відхилити'),p.w)});R.ps.push(ok/3);R.m+=eff;R.o+=ok===3?3:0;
+$$('.yn button',el).forEach(b=>b.disabled=true);$('#fbx').innerHTML='<div class="fb '+(ok===3?'ok':'no')+'">Правильних рішень: <b>'+ok+' з 3</b>. Сумарний ефект схвалених пропозицій: <b>'+(eff>0?'+':'')+nf(eff)+' ₴</b> на місяць.</div>';$('#go').textContent='Завершити день →';$('#go').onclick=next}}
+
+/* =================== DAY 9 =================== */
+const TILE=[{i:'☕',n:'Полиця з кавою',d:'Цінник: 189 ₴. У касовій системі ця сама позиція — 209 ₴.',v:1,w:'Якщо ціна в залі й на касі різна, потрібно не тільки реагувати на звернення, а й перевірити механізм оновлення.'},{i:'🥛',n:'Молочна вітрина',d:'На полиці стоїть йогурт, строк придатності якого завершився вчора.',v:1,w:'Невідповідна продукція потребує належного відокремлення й рішення.'},{i:'📦',n:'Склад магазину',d:'Товар, повернений покупцем, поставили до придатного запасу без перевірки.',v:1,w:'Повернений товар не можна автоматично додавати до придатного запасу без перевірки.'},{i:'💻',n:'Сторінка інтернет-магазину',d:'На сторінці немає відомостей про продавця.',v:1,w:'Інформація для покупця має дозволяти зрозуміти, хто є продавцем.'},{i:'🚚',n:'Зона приймання',d:'Партія з пошкодженою упаковкою стоїть разом із товаром, доступним для комплектування.',v:1,w:'Товар із невизначеним статусом не повинен автоматично ставати доступним для продажу.'},{i:'🗂️',n:'Офіс',d:'Один працівник замовляє, приймає, оплачує поставку й сам підтверджує її правильність без жодної перевірки.',v:1,w:'Бажано, щоб критична операція не повністю залежала від однієї особи; у малому бізнесі використовують компенсувальні перевірки керівника.'},{i:'🧾',n:'Касова зона',d:'У пікові години відкривають додаткову касу за погодженим порядком.',v:0,w:'Готовність відкривати додаткове місце є частиною організації касового процесу.'},{i:'📒',n:'Стіл звернень',d:'Журнал звернень фіксує товар, дату, спосіб покупки, зміст проблеми та вимогу покупця.',v:0,w:'Фіксують товар, дату, спосіб покупки, зміст проблеми, наявні документи та бажану вимогу.'},{i:'❄️',n:'Холодильна камера',d:'Температура в межах режиму, журнал контролю заповнено.',v:0,w:'Для охолодженої продукції важлива безперервність належного температурного режиму.'},{i:'📏',n:'Стенд зі стандартами',d:'Внутрішній стандарт мережі суворіший за мінімальну вимогу й позначений як внутрішній.',v:0,w:'Внутрішній стандарт мережі може бути суворішим за мінімальний рівень, але його потрібно правильно позначати.'},{i:'🔢',n:'Інвентаризація',d:'Виявлену нестачу перевіряють за документами й процесом, нікого не звинувачують без аналізу.',v:0,w:'Виявлена різниця не є автоматичним доказом конкретного зловживання.'},{i:'🌾',n:'Полиця з крупами',d:'Цінник відповідає ціні в касовій системі.',v:0,w:'Для продажу контрольна точка — ціна та доступність інформації.'}];
+function d9insp(el,R,next){const mk={},ord=shuffle(TILE.map((x,j)=>j));
+el.innerHTML='<p class="muted">Огляньте кожну ділянку й позначте: порушення чи норма.</p><div class="tiles" id="tl"></div><div id="fbx"></div><div class="row sp mt"><span class="muted" id="cn"></span><button type="button" class="btn" id="go" disabled>Завершити огляд</button></div>';
+const draw=()=>{$('#tl').innerHTML=ord.map(j=>{const t=TILE[j];return '<button type="button" class="tile'+(mk[j]===1?' v':mk[j]===0?' n':'')+'" data-j="'+j+'"><span class="mk">'+(mk[j]===1?'⚠️':mk[j]===0?'✅':'')+'</span><span class="ti">'+t.i+'</span><b>'+esc(t.n)+'</b></button>'}).join('');$$('.tile',el).forEach(b=>b.onclick=()=>op(+b.dataset.j));const n=Object.keys(mk).length;$('#cn').textContent='Оглянуто: '+n+' з 12';$('#go').disabled=n<12};
+function op(j){const t=TILE[j];openSheet('<h3 style="margin-top:0">'+t.i+' '+esc(t.n)+'</h3><p>'+esc(t.d)+'</p><div class="yn mt"><button type="button" class="btn" data-v="1">⚠️ Порушення</button><button type="button" class="btn ghost" data-v="0">✅ Норма</button></div>',s=>$$('.yn button',s).forEach(b=>b.onclick=()=>{mk[j]=+b.dataset.v;closeSheet();draw()}))}
+draw();
+$('#go').onclick=()=>{let ok=0;TILE.forEach((t,j)=>{if(mk[j]===t.v)ok++;else R.no(t.n+': '+(t.v?'це порушення':'це норма'),t.w)});if(ok===12)R.ok('Усі порушення знайдено, норму не сплутано з порушенням','Контроль має бути співмірним із ризиком. Надмірна кількість формальних перевірок уповільнює процес.');R.ps.push(ok/12);R.o+=ok-8;
+$$('.tile',el).forEach(b=>{b.disabled=true;const t=TILE[+b.dataset.j];b.classList.remove('v','n');b.classList.add(t.v?'v':'n');$('.mk',b).textContent=(mk[+b.dataset.j]===t.v?'✓':'✗')});$('#fbx').innerHTML='<div class="fb '+(ok===12?'ok':'no')+'">Правильних позначок: <b>'+ok+' з 12</b>. Червона рамка — порушення, зелена — норма; ✓ або ✗ показує, чи збіглося ваше рішення.</div>';$('#go').textContent='Далі: звернення →';$('#go').onclick=next}}
+const CASE=[{i:'👩',h:'Непродовольчий товар належної якості, 10-й день після купівлі',d:'Товар не використовувався, ярлики збережено, розрахунковий документ є. Товар не входить до переліку винятків. Покупниця просить обміняти його.',o:[['Обміняти товар за статтею 9 Закону № 1023-XII',1],['Відмовити: товар належної якості не обмінюють',0],['Обміняти лише за згодою постачальника',0]],w:'Обмін непродовольчого товару належної якості за статтею 9 Закону № 1023-XII можливий протягом чотирнадцяти днів, не рахуючи дня купівлі, за виконання законних умов.'},{i:'👨',h:'Той самий запит на 20-й день після купівлі',d:'Продавець не оголошував довшого строку обміну. Товар належної якості.',o:[['Пояснити, що строк обміну товару належної якості за статтею 9 минув',1],['Обміняти, бо будь-який товар можна повернути',0],['Вимагати експертизу товару',0]],w:'Обмін за статтею 9 можливий протягом чотирнадцяти днів, якщо продавець не оголосив довший строк. Фраза «будь-який товар можна повернути за 14 днів» є неточною.'},{i:'👵',h:'Покупниця заявляє, що товар має недолік',d:'Чайник перестав вмикатися. Покупниця вимагає негайно повернути гроші.',o:[['Прийняти звернення, зафіксувати факти й передати компетентній особі',1],['Одразу відмовити: напис «проданий товар не повертається»',0],['Одразу визнати недолік істотним',0]],w:'Працівник повинен прийняти звернення, зафіксувати факти й передати його компетентній особі за належним порядком. Звичайний недолік та істотний недолік не можна механічно прирівнювати.'},{i:'🧑',h:'Ціна на касі вища, ніж на цінникові',d:'Покупець показує цінник 189 ₴, а каса пробиває 209 ₴.',o:[['Перевірити, чи стосується цінник саме цієї позиції, зафіксувати дані та врегулювати за чинними правилами',1],['Мовчки зняти цінник із полиці',0],['Сказати, що каса завжди має рацію',0]],w:'Потрібно перевірити, чи стосується цінник саме цієї позиції, зафіксувати дані та врегулювати ситуацію за чинними правилами й фактичними обставинами. Просте вилучення цінника без аналізу залишає джерело помилки.'},{i:'👩‍💻',h:'Покупка через інтернет-магазин',d:'Покупниця хоче повернути товар, придбаний дистанційно, і посилається на правила обміну в магазині.',o:[['Застосувати спеціальні правила дистанційної торгівлі за застосовним законом',1],['Застосувати правила магазинного обміну',0],['Відмовити, бо товар купили не в залі',0]],w:'Правила дистанційних продажів не слід зводити до правил магазинного обміну, оскільки правові підстави можуть відрізнятися.'}];
+function d9cases(el,R,next){let k=0,ok=0;
+function show(){const c=CASE[k];el.innerHTML='<div class="prog">'+CASE.map((x,j)=>'<i class="'+(j<=k?'on':'')+'"></i>').join('')+'</div><div class="case"><div class="who"><span aria-hidden="true">'+c.i+'</span><div><h3 style="margin:0 0 4px">'+esc(c.h)+'</h3><p style="margin:0">'+esc(c.d)+'</p></div></div><div class="opts">'+shuffle(c.o.map((x,j)=>j)).map(j=>'<button type="button" class="opt" data-j="'+j+'"><span class="oi">▸</span><span>'+esc(c.o[j][0])+'</span><span></span></button>').join('')+'</div><div id="efb"></div></div>';
+$$('.opt',el).forEach(b=>b.onclick=()=>{const g=!!c.o[+b.dataset.j][1];ok+=g?1:0;$$('.opt',el).forEach(x=>{x.disabled=true;if(c.o[+x.dataset.j][1])x.classList.add('on')});(g?R.ok:R.no).call(R,c.h+': '+c.o.find(x=>x[1])[0].toLowerCase(),c.w);
+$('#efb').innerHTML='<div class="fb '+(g?'ok':'no')+'">'+(g?'✓ ':'✗ ')+esc(c.w)+'<div class="row end mt"><button type="button" class="btn" id="nx">'+(k<CASE.length-1?'Наступний покупець →':'Далі: план дій →')+'</button></div></div>';$('#nx').onclick=()=>{k++;if(k<CASE.length)show();else{R.ps.push(ok/CASE.length);R.t+=ok*2-5;next()}};$('#nx').focus({preventScroll:true})})}show()}
+const CAP=[{h:'Що змінюємо',o:[['Процедуру оновлення цін між касовою системою й залом',1],['Лише цінник на полиці',0]]},{h:'Відповідальний',o:[['Адміністратор залу, призначений відповідальним',1],['«Хтось із персоналу»',0]]},{h:'Доказ виконання',o:[['Записи про перевірку цінників після кожної зміни цін',1],['Усне підтвердження',0]]},{h:'Показник результату',o:[['Кількість розбіжностей цін за тиждень',1],['Кількість замінених цінників',0]]}];
+function d9plan(el,R,next){const ch={};
+el.innerHTML='<div class="tip">Розбіжність цін виникала вже тричі за місяць. Складіть план коригувальної дії: для кожного рядка оберіть один варіант.</div>'+CAP.map((c,j)=>'<div class="pkl" style="margin-bottom:10px"><h4>'+esc(c.h)+'</h4><div class="bt2" data-j="'+j+'">'+c.o.map((o,k)=>'<button type="button" class="opt" data-k="'+k+'"><span class="oi">▸</span><span>'+esc(o[0])+'</span><span></span></button>').join('')+'</div></div>').join('')+'<div id="fbx"></div><div class="row end mt"><button type="button" class="btn" id="go" disabled>Затвердити план</button></div>';
+$$('.bt2',el).forEach(r=>$$('.opt',r).forEach(b=>b.onclick=()=>{ch[r.dataset.j]=+b.dataset.k;$$('.opt',r).forEach(x=>x.classList.toggle('on',x===b));$('#go').disabled=Object.keys(ch).length<4}));
+$('#go').onclick=()=>{let ok=0;CAP.forEach((c,j)=>{const g=c.o[ch[j]][1];ok+=g;if(!g)R.no(c.h+': краще «'+c.o.find(x=>x[1])[0]+'»','Для коригувальної дії визначають відповідального, строк, ресурс і доказ виконання. Після завершення перевіряють, чи припинилися повторні випадки.')});if(ok===4)R.ok('План усуває джерело помилки й має перевірюваний результат','Заміна неправильного цінника не вирішує проблему несинхронізованих даних між касою й залом.');R.ps.push(ok/4);R.o+=ok-2;
+$$('.opt',el).forEach(b=>b.disabled=true);$('#fbx').innerHTML='<div class="fb '+(ok===4?'ok':'no')+'">Правильних рішень: <b>'+ok+' з 4</b>.</div>';$('#go').textContent='Завершити день →';$('#go').onclick=next}}
+
+/* =================== DAYS =================== */
+const DAYS=[
+{n:1,i:'🔄',t:'Потоки й процеси',lec:'Лекція 1. Теоретичні засади організації торгівлі',sit:'Перший робочий день у крамниці. Склад, торговельний зал і відділ закупівель уже працюють, але без єдиних правил. Розсортуйте події дня: спочатку за видом потоку, а потім за групою процесів.',todo:['Кожна подія з’являється в робочій зоні конвеєра й має обмежений час.','Натисніть потрібний кошик (на клавіатурі — цифри 1–3).','Після помилки гра показує правило з лекції.'],rules:['Учасники торговельної системи взаємодіють через товарні, інформаційні та фінансові потоки.','Потоки пов’язані між собою, проте не обов’язково збігаються за часом: товар може бути отриманий сьогодні, а оплачений через тридцять днів.'],
+ph:[{n:'Сортування потоків',tip:'Товарний потік — фізичні товари, тара й повернення. Інформаційний — замовлення, залишки, характеристики, документи, відгуки. Фінансовий — оплати й повернення коштів.',run:beltPhase(D1A,10),w:.55},{n:'Комерційні чи технологічні',tip:'Комерційні процеси встановлюють економічні умови обміну, торговельно-технологічні забезпечують фізичну готовність товару до реалізації.',run:beltPhase(D1B,9),w:.45}],
+fx:(R,s)=>{R.o+=Math.round((s-60)/4);R.m-=R.rev.filter(x=>!x.ok).length*500}},
+{n:2,i:'🛒',t:'Запуск онлайн-продажу',lec:'Лекція 2. Підприємництво. Законодавче регулювання торговельного підприємництва',sit:'Крамниця відкриває інтернет-магазин і запускає акцію з передоплатою. Спершу підготуйте сторінку товару, а потім обробіть потік замовлень так, щоб не пообіцяти покупцям більше, ніж є на складі.',todo:['Оберіть блоки інформації для сторінки товару.','Під час акції підтверджуйте замовлення з резервуванням лише тоді, коли є вільний залишок.','Якщо товару бракує, повідомте покупця про затримку. Не залишайте замовлень без відповіді.'],rules:['Інформація для покупця має дозволяти зрозуміти, хто є продавцем, що саме пропонується, яка ціна й істотні характеристики, як здійснюються оплата, доставка, гарантійне обслуговування та звернення.','Умови не повинні формувати хибного враження про товар чи приховувати додаткові платежі.'],
+ph:[{n:'Сторінка товару',tip:'Сам факт продажу через соціальну мережу чи сайт не скасовує обов’язків продавця.',run:d2card,w:.4},{n:'Потік замовлень після акції',tip:'Вільний залишок = запас мінус зарезервоване. На кожне замовлення є 13 секунд. Кнопка «Пауза» зупиняє час.',run:d2orders,w:.6}]},
+{n:3,i:'🗺️',t:'Карта громади',lec:'Лекція 3. Структура внутрішньої торгівлі',sit:'Громада з населенням 10 тисяч осіб має 2 400 м² торговельної площі, тобто 240 м² на тисячу мешканців. Проте половина площі зосереджена у віддаленому торговельному центрі. Розподіліть бюджет програми розвитку так, щоб базові товари стали доступними якомога більшій частині мешканців.',todo:['Натисніть район, щоб додати або змінити об’єкт.','Зважайте на особливості району: щільність попиту, під’їзд для вантажного транспорту, звички мешканців.','Стежте за двома показниками: часткою мешканців із доступом і забезпеченістю площею.'],rules:['Забезпеченість торговельною площею розраховують як площу магазинів, поділену на чисельність населення та помножену на тисячу.','Якщо половина площі зосереджена в одному віддаленому об’єкті, середній показник не свідчить про рівномірний доступ.'],
+ph:[{n:'План розвитку мережі',tip:'Відстань є важливою, але не єдиною характеристикою доступності. Онлайн-замовлення не повністю замінює фізичний доступ.',run:d3map,w:1}]},
+{n:4,i:'🚢',t:'Імпортна партія',lec:'Лекція 4. Організація міжнародної торгівлі',sit:'Крамниця закуповує за кордоном сезонний товар: продаж стартує через 14 днів. Є дві пропозиції. Порівняйте їх за повною вартістю й ризиками, оберіть постачальника та проведіть партію через усі етапи поставки.',todo:['Порахуйте повну вартість обох пропозицій.','Оберіть постачальника й додаткові заходи.','Ухваліть рішення на кожному етапі маршруту.'],rules:['Для порівняння пропозицій потрібно привести їх до однакового складу: дешевший товар за FCA може бути дорожчим після додавання власної доставки.','Особливо важливо розрізняти місце оплаченого перевезення і момент переходу ризику.'],
+ph:[{n:'Вибір пропозиції',tip:'Вибір залежить від сумарних витрат, потреби в коштах, ризику затримки і надійності контрагента.',run:d4offer,w:.45},{n:'Шлях партії',tip:'Документи, класифікація, приймання й розподіл ризику — кожен етап має власного відповідального.',run:d4trip,w:.55}]},
+{n:5,i:'📦',t:'Склад оптовика',lec:'Лекція 5. Основи організації оптової торгівлі',sit:'На склад прибула вантажівка з шістьма піддонами. Прийміть поставку, розмістіть товари за адресами й укомплектуйте замовлення магазину.',todo:['Порівняйте документ і факт для кожного піддона.','Розмістіть товари з урахуванням режиму, оборотності й ваги.','Відберіть партії за FEFO й перевірте одиниці виміру.'],rules:['Товар із невизначеним статусом не повинен автоматично ставати доступним для продажу.','FEFO передбачає першочерговий відпуск партій із найближчим завершенням строку придатності.'],
+ph:[{n:'Приймання поставки',tip:'Приймання включає зіставлення фактичного надходження з документами, перевірку кількості, асортименту, упаковки та інших потрібних характеристик.',run:d5recv,w:.4},{n:'Адресне розміщення',tip:'Швидкооборотні позиції ставлять ближче до комплектування, але враховують вагу, габарити, сумісність і режим зберігання.',run:d5place,w:.25},{n:'Комплектування замовлення',tip:'У завданні на відбір зазначають товар, кількість, одиницю виміру, місце й потрібні партійні умови.',run:d5pick,w:.35}]},
+{n:6,i:'🏪',t:'Зміна в залі',lec:'Лекція 6. Основи організації роздрібної торгівлі',sit:'Сьогодні в крамниці піковий потік покупців. Спочатку розподіліть місця на полицях за попитом, а потім проведіть зміну: поповнюйте полиці, виправляйте цінники й стежте за чергою.',todo:['Розподіліть 10 місць на полиці між чотирма товарами.','Під час зміни вчасно натискайте «Поповнити із запасу», щоб полиця не спорожніла. Працівник виконує одну дію за раз.','Якщо з’явився знак ⚠, звірте ціну з касою: такі покупки затримують чергу.'],rules:['Товар може бути в запасі магазину, але бути недоступним покупцеві через порожню полицю.','Якщо для кожного другого товару потрібне уточнення, додаткова каса не усуває джерела затримки.'],
+ph:[{n:'Планограма',tip:'Кількість місць на полиці пов’язують із попитом, габаритами, частотою поповнення і роллю позиції.',run:d6plan,w:.25},{n:'Зміна в залі',tip:'Зміна триває 80 секунд. Відкрита каса 2 коштує 30 ₴ за секунду роботи.',run:d6shift,w:.75}]},
+{n:7,i:'🚚',t:'Постачання й маршрут',lec:'Лекція 7. Основи організації товаропостачання та транспортного забезпечення',sit:'Спершу ви керуєте запасом пральних засобів протягом 12 днів, а потім плануєте рейс до трьох магазинів із різними вікнами приймання.',todo:['Щодня вирішуйте, чи оформлювати замовлення і скільки коробок замовити.','Складіть маршрут, який виконує всі вікна приймання.','Завантажте кузов так, щоб вантаж першого магазину був біля дверей.'],rules:['R = d × L + SS: точка замовлення дорівнює середньому попиту за строк поставки плюс страховий запас. Це момент запуску поповнення, а не автоматично розмір партії.','Найкоротша геометрична послідовність не завжди є найкращою, якщо магазин працює з поставками лише в певні години.'],
+ph:[{n:'Запас на 12 днів',tip:'Замовлення, оформлене наприкінці дня, надходить через 3 дні.',run:d7inv,w:.55},{n:'Маршрут і завантаження',tip:'Кільцевий маршрут може скоротити загальний пробіг, але потребує погоджених вікон приймання та достатньої місткості.',run:d7route,w:.45}]},
+{n:8,i:'📈',t:'Фінансова нарада',lec:'Лекція 8. Ефективність торговельної діяльності',sit:'Кінець місяця. Встановіть ціну з потрібною маржею, знайдіть точку беззбитковості та вирішіть долю трьох пропозицій персоналу.',todo:['Підберіть ціну за допомогою повзунка або кнопок.','Знайдіть на графіку беззбиткову й цільову виручку.','Оцініть пропозиції за додатковими доходами й витратами.'],rules:['Націнка на одиницю дорівнює різниці між ціною продажу і собівартістю, поділеній на собівартість. Валова маржа дорівнює тій самій різниці, поділеній на ціну продажу.','Беззбиткова виручка дорівнює постійним витратам, поділеним на коефіцієнт маржинального доходу.'],
+ph:[{n:'Ціна й маржа',tip:'Націнка й валова маржа у відсотках мають різні знаменники.',run:d8price,w:.25},{n:'Беззбитковість',tip:'Рухайте повзунок виручки й стежте за операційним результатом.',run:d8be,w:.4},{n:'Пропозиції персоналу',tip:'Управлінське рішення оцінюють через додаткові доходи, витрати й ресурси, які зміняться саме через нього.',run:d8prop,w:.35}]},
+{n:9,i:'🔍',t:'Перевірка і звернення',lec:'Лекція 9. Регулювання і контроль діяльності торговельних підприємств',sit:'Ви проводите внутрішній контроль: шукаєте порушення в залі, на складі й на сайті, розглядаєте звернення покупців і складаєте план коригувальної дії.',todo:['Огляньте 12 ділянок і позначте порушення.','Оберіть правильну дію для кожного звернення покупця.','Складіть план, який усуває джерело повторюваної помилки.'],rules:['Контрольна точка є місцем процесу, де перевірка дозволяє виявити істотний ризик.','Для коригувальної дії визначають відповідального, строк, ресурс і доказ виконання.'],
+ph:[{n:'Огляд крамниці',tip:'Для приймання контрольна точка — зіставлення кількості та стану з документами, для зберігання — режим і статус партії, для продажу — ціна та доступність інформації.',run:d9insp,w:.4},{n:'Звернення покупців',tip:'Споживчі приклади спираються на Закон № 1023-XII за його статусом на дату перевірки лекційного матеріалу.',run:d9cases,w:.35},{n:'План коригувальної дії',tip:'Саме усунення помітного недоліку може бути недостатнім, якщо його системне джерело залишилося.',run:d9plan,w:.25}]}];
+
+/* =================== SCREENS =================== */
+function home(){screen(el=>{setBar(0);const done=Object.keys(S.days).length,tot=Object.values(S.days).reduce((a,d)=>a+d.s,0);
+el.innerHTML='<section class="card hero"><span class="tag">// ОРГАНІЗАЦІЯ ТОРГІВЛІ · ГРА</span><h1>Крамниця: 9 робочих днів</h1><p class="sub">Ви — менеджер невеликої крамниці зі складом та онлайн-каналом. Кожен день відповідає одній лекції курсу й має власну механіку: конвеєр, склад, торговельний зал, маршрут, фінансова нарада, перевірка.</p><div class="row mt"><button type="button" class="btn acc" id="st">'+(done?'Продовжити':'Почати з першого дня')+' →</button>'+(done?'<span class="muted">Пройдено днів: '+done+' з 9 · зірок: '+tot+' з 27</span>':'')+'</div></section><section class="card"><h2>Як грати</h2><div class="how"><div><b>💰 Каса</b>Гроші крамниці. Помилки коштують грошей, вдалі рішення приносять дохід.</div><div><b>🙂 Довіра покупців</b>Падає через порожні полиці, черги, скасовані замовлення й неправильні відповіді на звернення.</div><div><b>📋 Порядок</b>Точність обліку, приймання та контролю. Зростає, коли процеси організовано за правилами.</div></div><p class="muted mt" style="margin:12px 0 0">Після кожного дня — розбір рішень із правилами з лекції. День можна переграти: зараховується найкращий результат.</p></section><section class="card"><h2>План робочих днів</h2><div class="days">'+DAYS.map(d=>{const r=S.days[d.n];return '<button type="button" class="day'+(r?' done':'')+'" data-n="'+d.n+'"><span class="ic">'+d.i+'</span><span class="dn">День '+d.n+'</span><b>'+esc(d.t)+'</b><small>'+esc(d.lec.replace(/^Лекція \d+\. /,''))+'</small>'+(r?starsH(r.s):'')+'</button>'}).join('')+'</div>'+(done===9?'<div class="row end mt"><button type="button" class="btn acc" id="fin">Підсумок гри →</button></div>':'')+'<div class="row end mt"><button type="button" class="btn ghost" id="rst">Почати гру заново</button></div></section>';
+$$('.day',el).forEach(b=>b.onclick=()=>intro(DAYS[+b.dataset.n-1]));$('#st').onclick=()=>{const d=DAYS.find(d=>!S.days[d.n])||DAYS[0];intro(d)};$('#fin')&&($('#fin').onclick=final);
+let arm=0;$('#rst').onclick=e=>{if(!arm){arm=1;e.target.textContent='Натисніть ще раз, щоб стерти прогрес';after(()=>{arm=0;if(e.target.isConnected)e.target.textContent='Почати гру заново'},3500);return}S={days:{}};save();hud();home()}})}
+function intro(d){screen(el=>{setBar(d.n/9*100);const r=S.days[d.n];
+el.innerHTML='<section class="card hero"><span class="tag">// ДЕНЬ '+d.n+' З 9</span><h1>'+d.i+' '+esc(d.t)+'</h1><p class="lec">'+esc(d.lec)+'</p><p class="sub">'+esc(d.sit)+'</p>'+(r?'<p class="muted">Найкращий результат: '+starsH(r.s)+' '+balH(r.sc)+'</p>':'')+'</section><section class="card"><h2>Що потрібно зробити</h2><ol class="todo">'+d.todo.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol><h3>Правила з лекції</h3><ul class="rules">'+d.rules.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><div class="row sp mt"><button type="button" class="btn ghost" id="bk">← План днів</button><button type="button" class="btn acc" id="go">Почати день →</button></div></section>';
+$('#bk').onclick=home;$('#go').onclick=()=>play(d)})}
+function play(d){const R=RES(),ctx={};let i=0;
+const run=()=>screen(el=>{const p=d.ph[i];el.innerHTML='<section class="card"><div class="phase"><span class="pill">День '+d.n+' · етап '+(i+1)+' з '+d.ph.length+'</span><h2>'+esc(p.n)+'</h2></div>'+(p.tip?'<div class="tip">'+esc(p.tip)+'</div>':'')+'<div id="pa"></div><div class="row mt"><button type="button" class="btn ghost" id="ex">← Вийти з дня</button></div></section>';
+let arm=0;$('#ex').onclick=e=>{if(!arm){arm=1;e.target.textContent='Результат дня не збережеться. Натисніть ще раз';after(()=>{arm=0;if(e.target.isConnected)e.target.textContent='← Вийти з дня'},3500);return}home()};
+p.run($('#pa'),R,()=>{i++;if(i<d.ph.length)run();else result(d,R)},ctx)});run()}
+function result(d,R){let s=0,w=0;d.ph.forEach((p,j)=>{s+=(R.ps[j]||0)*p.w;w+=p.w});const sc=Math.round(s/w*100);if(d.fx)d.fx(R,sc);
+const st=starsOf(sc),old=S.days[d.n];R.m=Math.round(R.m);R.t=Math.round(R.t);R.o=Math.round(R.o);const better=!old||sc>=old.sc;if(better){S.days[d.n]={s:st,sc,m:R.m,t:R.t,o:R.o};save();hud()}
+screen(el=>{const nx=DAYS[d.n];const dl=(v,u)=>'<span class="'+(v>0?'p':v<0?'m':'')+'">'+(v>0?'+':'')+(u==='₴'?nf(v)+' ₴':v+' '+u)+'</span>';
+el.innerHTML='<section class="card res"><span class="tag">// ПІДСУМОК ДНЯ '+d.n+'</span><h2>'+d.i+' '+esc(d.t)+'</h2>'+starsH(st)+'<div class="sc">'+balH(sc)+' зі 100</div><div class="deltas">'+dl(R.m,'₴')+dl(R.t,'п. довіри')+dl(R.o,'п. порядку')+'</div>'+(better?'':'<p class="muted">Попередній результат кращий ('+balH(old.sc)+'), тому показники крамниці не змінено.</p>')+'</section><section class="card"><h2>Розбір рішень</h2><ul class="rev">'+R.rev.map(x=>'<li class="'+(x.ok?'ok':'no')+'"><span>'+(x.ok?'✅':'❌')+'</span><div>'+esc(x.t)+'<small>'+esc(x.w)+'</small></div></li>').join('')+'</ul><div class="row sp mt"><button type="button" class="btn ghost" id="hm">← План днів</button><div class="row"><button type="button" class="btn ghost" id="rp">↻ Переграти</button>'+(nx?'<button type="button" class="btn acc" id="nx">День '+nx.n+' →</button>':'<button type="button" class="btn acc" id="fn">Підсумок гри →</button>')+'</div></div></section>';
+$('#hm').onclick=home;$('#rp').onclick=()=>intro(d);$('#nx')&&($('#nx').onclick=()=>intro(nx));$('#fn')&&($('#fn').onclick=final)})}
+function final(){screen(el=>{setBar(100);const m=met(),st=Object.values(S.days).reduce((a,d)=>a+d.s,0),n=Object.keys(S.days).length;const rk=st>=24?['🏆','Директор з операцій']:st>=18?['🥇','Керівник магазину']:st>=10?['🥈','Менеджер зміни']:['🎓','Стажист'];
+el.innerHTML='<section class="card hero res"><span class="tag">// ПІДСУМОК ГРИ</span><h1>'+rk[0]+' '+rk[1]+'</h1><p class="sub" style="margin:0 auto">Пройдено днів: '+n+' з 9 · зірок: '+st+' з 27</p><div class="deltas"><span>💰 '+nf(m.m)+' ₴</span><span>🙂 довіра '+Math.round(m.t)+'%</span><span>📋 порядок '+Math.round(m.o)+'%</span></div></section><section class="card"><h2>Результати за днями</h2><ul class="rev">'+DAYS.map(d=>{const r=S.days[d.n];return '<li class="'+(r&&r.s>=2?'ok':'no')+'"><span>'+d.i+'</span><div><b>День '+d.n+'. '+esc(d.t)+'</b> '+(r?starsH(r.s)+' '+balH(r.sc):'— не пройдено')+'<small>'+esc(d.lec)+'</small></div></li>'}).join('')+'</ul><p class="mt" style="margin-top:14px">Студент має вміти описати процес, визначити вимогу, знайти контрольну точку, зафіксувати відхилення й запропонувати дію з перевірюваним результатом.</p><div class="row end mt"><button type="button" class="btn ghost" id="hm">← План днів</button></div></section>';$('#hm').onclick=home})}
+hud();home();
+</script></body></html>
